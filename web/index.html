@@ -32,11 +32,17 @@
             </div>
             <div class="brand-text">
               <h1>Doodle Party</h1>
-              <p>Kids Drawing Game &bull; 2&ndash;6 Players</p>
+              <p>Draw, guess &amp; collect stars!</p>
             </div>
           </div>
 
           <div class="header-controls">
+            <button id="btn-free-draw" type="button" class="btn btn-purple">
+              <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="m3 21 1-5L16 4l4 4L8 20zM14 6l4 4M5 15l4 4M4 3v6M1 6h6M18 15v6M15 18h6"/>
+              </svg>
+              Free Draw
+            </button>
             <div class="count-bar" role="group" aria-label="Number of players">
               <span class="count-label">Players</span>
               <div id="player-count-buttons" class="segmented glider-coral" style="background:rgba(58,46,102,0.06);">
@@ -54,7 +60,7 @@
             <button class="pill-btn" data-mode="teams2" id="mode-teams2" type="button">2 Teams</button>
             <button class="pill-btn" data-mode="teams3" id="mode-teams3" type="button">3 Teams</button>
           </div>
-          <div class="players-hint" id="mode-hint">Tap an animal to switch &bull; Tap the color dot to swap colors</div>
+          <div class="players-hint" id="mode-hint" role="status">Tap an animal to switch &bull; Tap the color dot to swap colors</div>
         </div>
 
         <main id="players-grid" class="players-grid" aria-label="Player cards"></main>
@@ -143,6 +149,10 @@
           <span class="artist-pill-name" id="draw-artist-name">Kitty</span>
         </div>
 
+        <div class="practice-tools">
+          <button id="btn-guide" class="btn btn-yellow" type="button" aria-pressed="false" aria-controls="trace-guide">Show Guide</button>
+          <button id="btn-new-guide" class="btn btn-purple" type="button">New Picture</button>
+        </div>
         <div class="timer-wrap">
           <div class="timer-track" id="timer-track">
             <div class="timer-fill" id="timer-fill"></div>
@@ -195,7 +205,7 @@
                 <path d="M7 17 A5 5 0 0 1 17 17" stroke="#FACC15" stroke-width="2.6"/>
                 <path d="M10 17 A2 2 0 0 1 14 17" stroke="#38BDF8" stroke-width="2.6"/>
               </svg>
-              <span>Rain</span>
+              <span>Rainbow</span>
             </button>
             <button class="tool-btn" id="tool-fill" type="button" title="Fill Bucket" aria-label="Fill Bucket">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -250,6 +260,7 @@
 
         <div class="canvas-stage">
           <canvas id="draw-canvas"></canvas>
+          <div id="trace-guide" hidden aria-hidden="true"></div>
           <div id="fill-ripple-layer" aria-hidden="true"></div>
 
           <div id="peek-overlay" class="peek-overlay" aria-hidden="true">
@@ -337,6 +348,7 @@
       <div id="guesser-grid" class="guesser-grid"></div>
       <div class="modal-actions">
         <button id="btn-everyone-helped" class="btn btn-yellow" type="button">Everyone Helped! (+1 Artist)</button>
+        <button id="btn-no-guess" class="btn btn-soft" type="button">No Guess (0 stars)</button>
         <button id="btn-guesser-secondary" class="btn btn-soft" type="button">Keep Drawing</button>
       </div>
     </div>
@@ -372,7 +384,7 @@
   <div id="modal-confirm-exit" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title">
     <div class="modal-card" style="width:min(460px,100%);">
       <h3 id="exit-modal-title">Go back to Setup?</h3>
-      <p>The current game scores will be cleared.</p>
+      <p id="exit-message">The current game scores will be cleared.</p>
       <div class="modal-actions">
         <button id="btn-exit-cancel" class="btn btn-green" type="button">Keep Playing</button>
         <button id="btn-exit-confirm" class="btn btn-danger" type="button">Back to Setup</button>

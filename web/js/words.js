@@ -2,6 +2,7 @@
   window.WORD_CATEGORIES = [
     { id: 'all',     label: 'All Packs' },
     { id: 'easy',    label: 'Easy Kids' },
+    { id: 'ocean',   label: 'Under the Sea' },
     { id: 'animals', label: 'Animals' },
     { id: 'food',    label: 'Yummies' },
     { id: 'nature',  label: 'Nature' },
@@ -13,6 +14,114 @@
     `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="120" height="120" rx="18" fill="${bg}"/>${body}</svg>`;
 
   window.WORDS = [
+    // ==================== UNDER THE SEA (12) ====================
+    {
+      id: 'whale', word: 'Whale', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#17456D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M47 36Q46 14 34 19M49 34Q58 10 65 20" stroke="#38BDF8" fill="none"/>
+        <path d="M80 69Q94 70 94 53Q78 50 81 35Q94 33 98 43Q103 32 113 34Q117 49 103 54Q101 95 55 99Q11 100 11 68A35 33 0 0 1 80 69Z" fill="#60A5FA"/>
+        <path d="M15 82Q47 94 66 81Q95 83 101 66Q97 96 55 99Q26 99 15 82Z" fill="#E0F2FE"/>
+        <path d="M48 74Q51 97 74 84" fill="#3B82F6"/><path d="M18 74Q24 80 31 74" fill="none"/>
+        <circle cx="36" cy="64" r="3.5" fill="#17456D"/></g>`, '#E0F7FF')
+    },
+    {
+      id: 'starfish', word: 'Starfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<path d="M48 41Q60 -19 72 41Q136 39 84 70Q108 127 60 90Q12 127 36 70Q-16 39 48 41Z" fill="#FB923C" stroke="#9A3412" stroke-width="4" stroke-linejoin="round"/>
+        <g fill="#FFDE89"><circle cx="60" cy="32" r="4"/><circle cx="60" cy="43" r="3"/><circle cx="31" cy="53" r="4"/><circle cx="89" cy="53" r="4"/><circle cx="43" cy="86" r="4"/><circle cx="77" cy="86" r="4"/></g>
+        <circle cx="49" cy="59" r="4" fill="#652A19"/><circle cx="71" cy="59" r="4" fill="#652A19"/>
+        <path d="M52 70Q60 79 68 70" fill="none" stroke="#652A19" stroke-width="3.5" stroke-linecap="round"/>`, '#CCFBF1')
+    },
+    {
+      id: 'jellyfish', word: 'Jellyfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g fill="none" stroke-linecap="round" stroke-width="6">
+        <path d="M36 60C16 72 50 83 30 97M68 60C48 75 82 84 62 104" stroke="#A855F7"/>
+        <path d="M52 60C34 77 68 86 48 102M84 60C68 75 99 82 83 96" stroke="#EC4899"/></g>
+        <path d="M18 58C18 -2 102 -2 102 58Q91 74 81 58Q70 74 60 58Q49 74 39 58Q28 74 18 58Z" stroke="#86198F" stroke-width="3.5" fill="#F9A8D4"/>
+        <path d="M31 38Q35 29 47 26" stroke="#FFF" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <g fill="#581C87"><circle cx="46" cy="43" r="4"/><circle cx="74" cy="43" r="4"/></g>
+        <path d="M54 48Q60 56 66 48" stroke="#581C87" stroke-width="3.5" stroke-linecap="round" fill="none"/>`, '#F5F3FF')
+    },
+    {
+      id: 'shell', word: 'Seashell', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#BE496E" stroke-width="3.5" stroke-linejoin="round">
+        <rect x="37" y="84" width="46" height="16" rx="7" fill="#FDA4AF"/>
+        <path d="M48 93L14 61Q3 42 23 39Q22 19 43 27Q60 7 77 27Q98 19 97 39Q117 42 106 61L72 93Z" fill="#FBCFE8"/>
+        <path d="M23 39L51 88M43 27L57 88M77 27L63 88M97 39L69 88" fill="none" stroke="#E87996" stroke-linecap="round"/></g>`, '#FFF7ED')
+    },
+    {
+      id: 'anchor', word: 'Anchor', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g fill="none" stroke="#254E80" stroke-width="9" stroke-linecap="round">
+        <circle cx="60" cy="24" r="11"/><path d="M60 35V99M36 48H84M21 68Q26 91 60 99Q94 91 99 68"/></g>
+        <path d="M10 78L17 54L37 71ZM83 71L103 54L110 78Z" fill="#254E80" stroke="#254E80" stroke-width="4" stroke-linejoin="round"/>`, '#DBEAFE')
+    },
+    {
+      id: 'pufferfish', word: 'Pufferfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#92400E" stroke-width="3" stroke-linejoin="round">
+        <path d="M82 60L108 42V78Z" fill="#F97316"/>
+        <path d="M17 51L9 39L25 38L24 21L39 27L47 11L57 23L72 12L74 29L92 25L88 43L102 51L91 62L101 76L85 80L86 97L70 92L62 108L49 97L35 105L32 89L14 91L20 74L7 65Z" fill="#FCD34D"/>
+        <path d="M67 55Q96 60 67 72Z" fill="#FB923C"/>
+        <circle cx="39" cy="51" r="11" fill="#FFF"/><circle cx="35" cy="52" r="4" fill="#422006"/>
+        <ellipse cx="21" cy="65" rx="10" ry="6" fill="#FB923C"/></g>
+        <g fill="#D97706"><circle cx="55" cy="37" r="4"/><circle cx="67" cy="42" r="3"/><circle cx="38" cy="78" r="4"/><circle cx="56" cy="83" r="3"/></g>`, '#ECFEFF')
+    },
+    {
+      id: 'crab', word: 'Crab', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g fill="none" stroke="#B91C1C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M37 68L16 60L9 77M35 74L18 77L16 91M40 79L28 89V99M83 68L104 60L111 77M85 74L102 77L104 91M80 79L92 89V99M31 65L21 42M89 65L99 42"/>
+        <path d="M14 18L21 32L34 23C45 51 11 57 9 35Q8 26 14 18ZM106 18L99 32L86 23C75 51 109 57 111 35Q112 26 106 18Z" fill="#F87171" stroke-width="3.5"/>
+        <ellipse cx="60" cy="65" rx="34" ry="23" fill="#F87171" stroke-width="3.5"/>
+        <circle cx="46" cy="42" r="10" fill="#FFF" stroke-width="3"/><circle cx="74" cy="42" r="10" fill="#FFF" stroke-width="3"/>
+        <path d="M50 65Q60 78 70 65" stroke="#7F1D1D" stroke-width="3.5"/></g>
+        <circle cx="48" cy="42" r="4"/><circle cx="72" cy="42" r="4"/>`, '#FFF7ED')
+    },
+    {
+      id: 'octopus', word: 'Octopus', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g fill="none" stroke-linecap="round">
+        <path d="M42 62Q25 83 12 66M78 62Q95 83 108 66M42 66Q32 103 15 86M78 66Q88 103 105 86M47 72Q49 104 30 101M73 72Q71 104 90 101M56 76L51 106M64 76L69 106" stroke="#7E22CE" stroke-width="10"/>
+        <ellipse cx="60" cy="46" rx="35" ry="34" fill="#C084FC" stroke="#6B21A8" stroke-width="3.5"/>
+        <path d="M37 34Q40 26 49 24" stroke="#F3E8FF" stroke-width="6"/>
+        <path d="M52 55Q60 65 68 55" stroke="#4C1D95" stroke-width="4"/></g>
+        <circle cx="46" cy="44" r="5" fill="#4C1D95"/><circle cx="74" cy="44" r="5" fill="#4C1D95"/>`, '#E0F2FE')
+    },
+    {
+      id: 'submarine', word: 'Submarine', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g stroke="#92400E" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M49 40V21Q49 14 56 14H73V24H60V40" fill="#FBBF24"/>
+        <rect x="38" y="35" width="34" height="16" rx="6" fill="#FB923C"/>
+        <path d="M30 70L8 51V90Z" fill="#F97316"/>
+        <rect x="21" y="46" width="90" height="48" rx="24" fill="#FDE047"/>
+        <g fill="#7DD3FC"><circle cx="44" cy="69" r="8"/><circle cx="66" cy="69" r="8"/><circle cx="88" cy="69" r="8"/></g></g>
+        <g fill="none" stroke="#38BDF8" stroke-width="3"><circle cx="91" cy="33" r="4"/><circle cx="101" cy="18" r="7"/></g>`, '#E0F2FE')
+    },
+    {
+      id: 'lighthouse', word: 'Lighthouse', category: 'ocean', difficulty: 'fun',
+      svg: S(`<path d="M52 30L8 14V46ZM68 30L112 14V46Z" fill="#FDE047"/>
+        <g stroke="#334155" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M47 40L37 101H83L73 40Z" fill="white"/>
+        <path d="M44 55L76 55L79 70H41ZM39 84H81L83 101H37Z" fill="#F43F5E" stroke="none"/>
+        <rect x="46" y="22" width="28" height="17" fill="#FACC15"/>
+        <path d="M39 22L60 7L81 22ZM39 39H81V46H39Z" fill="#E11D48"/>
+        <path d="M54 101V90Q60 81 66 90V101Z" fill="#475569"/></g>
+        <path d="M11 103Q23 93 35 103T59 103T83 103T107 103" fill="none" stroke="#0EA5E9" stroke-width="6" stroke-linecap="round"/>`, '#F0F9FF')
+    },
+    {
+      id: 'dolphin', word: 'Dolphin', category: 'ocean', difficulty: 'fun',
+      svg: S(`<path d="M20 56Q21 33 48 31Q59 14 76 17Q66 23 66 34Q98 44 95 79Q108 77 112 91Q102 87 93 91Q85 104 71 100Q74 88 84 82Q76 62 59 62Q59 73 46 78L43 62Q11 76 7 65Q6 60 20 56Z" fill="#60A5FA" stroke="#1E3A8A" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M24 63Q45 44 72 61L59 60L43 60Z" fill="#DBEAFE"/>
+        <circle cx="32" cy="48" r="4" fill="#172554"/>
+        <path d="M10 92Q20 82 30 92T50 92" fill="none" stroke="#2DD4BF" stroke-width="5" stroke-linecap="round"/>`, '#ECFEFF')
+    },
+    {
+      id: 'sandcastle', word: 'Sandcastle', category: 'ocean', difficulty: 'fun',
+      svg: S(`<ellipse cx="60" cy="98" rx="55" ry="11" fill="#FDE68A"/>
+        <g stroke="#92400E" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M58 42V10L85 19L58 28" fill="#FB7185"/>
+        <path d="M37 94L41 39H51V47H67V39H77L82 94Z" fill="#FDE68A"/>
+        <path d="M13 98L17 59H28V67H38V59H48L46 98ZM74 98L72 59H82V67H92V59H103L107 98Z" fill="#FBBF24"/>
+        <path d="M51 98V82Q60 70 69 82V98" fill="#B45309"/></g>
+        <g fill="#92400E"><rect x="55" y="54" width="9" height="13" rx="4"/><circle cx="30" cy="81" r="4"/><circle cx="90" cy="81" r="4"/></g>`, '#E0F2FE')
+    },
+
     // ==================== ANIMALS (16) ====================
     {
       id: 'cat', word: 'Cat', category: 'animals', difficulty: 'easy',

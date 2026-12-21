@@ -1,36 +1,45 @@
-# Doodle Party — Kids 6-Player Pictionary
+# Doodle Party
 
-A 100% offline, kid-friendly drawing & guessing game built for the **Samsung Galaxy Tab S9** (Android 13–16, `arm64-v8a`, 120Hz landscape with finger and S Pen support). Zero ads, zero internet permission, zero reading required for picture clues.
+An offline Android drawing game for 2–6 players, with a Free Draw studio for one. Designed for the Galaxy Tab S9 in landscape. No ads, accounts or internet permission.
 
-## Features
-- **2 to 6 Players** (defaults to 6 players ready to go!)
-  - **Everyone Plays**: Each player takes turns drawing and earns +1 star for both artist and guesser.
-  - **2 Teams** (4–6 players, auto-splits 3v3 for 6) & **3 Teams** (6 players, 2v2v2).
-  - 12 cute inline SVG animal avatars, 8 player colors, custom names, saved locally on the tablet.
-- **Modern Aurora Glass UI**
-  - Bundled offline **Fredoka** and **Nunito** fonts (base64-inlined in the single-file bundle).
-  - Sliding glider segmented controls, pop-up crayon tray, and smooth tactile transitions.
-- **72 Illustrated Word Clues** across 5 packs (*Animals*, *Yummies*, *Nature*, *Things*, *Magic & Fun*) plus *Easy Kids* mode — every card has a hand-crafted SVG picture clue so young kids know what to draw.
-- **Samsung Galaxy Tab S9 Optimized Drawing**
-  - Smooth 120Hz coalesced pointer strokes with quadratic Bézier interpolation.
-  - Velocity- and pressure-sensitive S Pen line width, side-button / eraser-end auto-erase, and an optional **S Pen Palm Guard** toggle to ignore resting palm touches.
-  - 3 brush sizes, silky sub-stepped **Rainbow** brush, seamless buffered **Neon Glow** marker, scanline **Fill Bucket** with ripple effect, Eraser, 12 crayon colors, and 30-step **Undo & Redo** (including undoing accidental Clears).
-- **Turn Flow & Celebrations**
-  - Pass-the-tablet shield, 2 secret word choices, Hold-to-Peek word button during drawing, timer (`60s` / `90s` / `120s` / `∞ Chill`), Pause, Who Guessed It modal, multi-shape confetti celebration, sunburst top-3 podium with joyful ribbons for **all 6 players**, and a **Drawing Gallery** with a full-screen lightbox.
-- **Offline & Plane-Ride Safe**: Pure Android `Activity` + single-file WebView bundle with **no `INTERNET` permission** and `FLAG_KEEP_SCREEN_ON`.
+[Download the latest signed APK](https://github.com/dacronje-quant/kids-pictionary/releases/latest/download/kids-pictionary-s9.apk) · [Release notes](https://github.com/dacronje-quant/kids-pictionary/releases/latest)
 
-## Rebuilding the APK
-Requires Node 22, Python 3 (with Pillow), Java 21, Gradle 8.8, and Android SDK (`platforms;android-35` + `build-tools;35.0.0`):
+### Upgrading from v1.1.0
+
+The original build used a temporary signing key. Android requires uninstalling v1.1.0 before installing v1.2.0. Note down any player names and settings you want to keep first. Uninstalling clears them.
+
+Open the APK in My Files or your browser's downloads. If Android prompts you, allow installation from that app, then tap **Install**. Android 8.0 or later is required.
+
+## How to play
+
+- **Free Draw** opens the drawing board with an optional tracing guide from the selected pack. **Hide Guide** reveals the drawing alone. **New Picture** changes the guide without erasing any strokes. Leaving Free Draw clears the picture.
+- **Everyone Plays** gives one star each to the artist and the first correct guesser. **Everyone Helped** gives just the artist one star.
+- **2 Teams** works with 4–6 players. **3 Teams** needs 6 players. Tap a badge to move a player. Each team needs at least one member. The guessing team gets one star, or the artist's team gets one for **Everyone Helped**.
+- Choose 1–3 rounds, a 60, 90 or 120 second timer, or **Chill** for unlimited time. Each player draws once per round. Passing the tablet hides the secret until the artist is ready.
+- Pick one of two picture clues. There are 84 illustrations across Animals, Yummies, Nature, Things, Magic & Fun, and **Under the Sea**. Easy Kids selects simpler pictures. Use **Hold to Peek** to check the clue while drawing.
+- Tap **Guessed It!** to award stars, continue drawing or choose **No Guess** to reveal the answer without points. Equal scores share a rank and all tied winners get crowns.
+- Open **Drawing Gallery** from the podium before starting another game. Pictures stay in memory for that match. Only setup and sound preferences are saved on the device.
+
+The board supports finger and S Pen input, pressure, palm guard, three line widths, 12 colors, rainbow and glow brushes, fill, erase, undo and redo. Undo includes Clear and keeps up to 30 actions within a 64 MiB history budget. Each new artist starts with a black marker and touch input enabled.
+
+## Build and test
+
+Use Node 22+, Python 3 with Pillow, Java 21, Gradle 8.8 and an Android SDK with platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory.
 
 ```bash
-chmod +x scripts/build-apk.sh
 ./scripts/build-apk.sh
 ```
 
-Output: `dist/kids-pictionary-s9.apk` (signed with v1/v2/v3 schemes and verified via `apksigner` & `aapt2`).
+The build creates `dist/kids-pictionary-s9.apk`, verifies its Android signature and prints package metadata. Edit the game under `web/` and regenerate the tracked single-file WebView asset before committing. For browser tests, install Playwright for Python and its Chromium browser, or set `CHROMIUM_PATH` to an installed Chromium executable.
 
-## Installing on Samsung Galaxy Tab S9
-1. Download the latest signed APK directly on your tablet: [kids-pictionary-s9.apk](https://github.com/dacronje-quant/kids-pictionary/releases/latest/download/kids-pictionary-s9.apk) (or copy it via USB, Quick Share, or Google Drive).
-2. Tap the APK in **My Files** or Chrome downloads.
-3. If prompted, allow **Install unknown apps** for that app, then tap **Install**.
-4. Open **Doodle Party** — it launches in full-screen landscape and rotates 180° cleanly when passed across the table!
+```bash
+node scripts/build-web.mjs
+python3 scripts/verify-game.py
+gradle -p android lintRelease
+```
+
+## Signing updates
+
+For a local build, the script reuses `android/signing.properties` or accepts an absolute `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. A clean development checkout creates a separate key with a random password. Back up both `android/keystore/doodle-party-release.jks` and `android/signing.properties` privately. Never commit or publish them.
+
+An update to v1.2.0 needs the same private signing key, a higher version code and the same application ID. Update the version in `android/app/build.gradle.kts`. Before publishing, compare the certificate SHA-256 from `apksigner verify --print-certs` with `android/release-cert.sha256`.

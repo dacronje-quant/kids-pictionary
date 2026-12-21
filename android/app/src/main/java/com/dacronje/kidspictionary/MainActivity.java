@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false); // Bundled android_asset files remain accessible.
         settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
@@ -71,10 +71,8 @@ public class MainActivity extends Activity {
         applyImmersiveFullscreen();
         registerBackHandler();
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl("file:///android_asset/www/index.html");
-        } else {
-            webView.restoreState(savedInstanceState);
         }
     }
 
@@ -168,6 +166,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (webView != null) {
+            webView.evaluateJavascript("window.pauseDoodleParty && window.pauseDoodleParty()", null);
             webView.onPause();
         }
     }

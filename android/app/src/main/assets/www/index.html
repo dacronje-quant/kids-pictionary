@@ -25,7 +25,7 @@
   --bg: #F6F4FF;
   --ink: #231F36;
   --ink-soft: #4F496B;
-  --ink-muted: #787294;
+  --ink-muted: #645E80;
   --glass: rgba(255, 255, 255, 0.80);
   --glass-strong: rgba(255, 255, 255, 0.90);
   --glass-rim: rgba(255, 255, 255, 0.94);
@@ -87,6 +87,13 @@ button {
   border: none;
   background: none;
   padding: 0;
+}
+
+[hidden] { display: none !important; }
+
+button:focus-visible, select:focus-visible {
+  outline: 3px solid #734BDC;
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -290,7 +297,7 @@ button:disabled {
 }
 
 .btn-green {
-  background: linear-gradient(135deg, #22C55E 0%, #10B981 100%);
+  background: linear-gradient(135deg, #0D9D69, #04795D);
   color: #FFF;
   box-shadow: 0 10px 24px -8px rgba(16, 185, 129, 0.52), inset 0 -2px 0 rgba(0, 0, 0, 0.14);
 }
@@ -403,7 +410,7 @@ button:disabled {
 }
 
 .pill-btn {
-  padding: 7px 14px;
+  padding: 9px 14px;
 }
 
 .pill-btn.active {
@@ -412,8 +419,8 @@ button:disabled {
 
 .count-pill {
   font-family: var(--font-display);
-  width: 36px;
-  height: 34px;
+  width: 40px;
+  height: 38px;
   font-size: 1rem;
   font-weight: 600;
   display: inline-flex;
@@ -431,6 +438,7 @@ button:disabled {
   flex-direction: column;
   height: 100%;
   padding: 16px 26px 18px;
+  overflow-y: auto;
   gap: 13px;
   max-width: 1340px;
   margin: 0 auto;
@@ -530,11 +538,10 @@ button:disabled {
 
 /* 3x2 Sculpted Glass Player Cards */
 .players-grid {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(150px, 1fr);
   gap: 16px;
 }
 
@@ -544,7 +551,7 @@ button:disabled {
   align-items: center;
   gap: 16px;
   border-radius: 28px;
-  padding: 16px 18px;
+  padding: 12px 18px;
   background:
     linear-gradient(135deg, var(--p-soft, #FFE8E8) 0%, rgba(255, 255, 255, 0.92) 56%, rgba(255, 255, 255, 0.96) 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.95);
@@ -556,17 +563,30 @@ button:disabled {
   transition: transform 200ms var(--ease-bounce), box-shadow 200ms ease;
 }
 
-.player-card::after {
-  content: "";
+.players-hint.warning {
+  color: #A01C41;
+  font-weight: 900;
+}
+
+.card-doodle {
   position: absolute;
-  width: 140px;
-  height: 140px;
-  right: -38px;
-  bottom: -48px;
-  border-radius: 50%;
-  background: var(--p-color, #FF6B6B);
-  opacity: 0.10;
+  right: 5%;
+  bottom: 6%;
+  width: 28%;
+  max-width: 130px;
+  color: var(--p-color);
+  opacity: 0.42;
   pointer-events: none;
+}
+
+@media (min-width: 901px) {
+  .players-grid[data-count="2"], .players-grid[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 720px), (max-width: 1100px) {
+  .card-doodle { display: none; }
 }
 
 .player-card:hover {
@@ -576,8 +596,8 @@ button:disabled {
 
 .avatar-btn {
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: clamp(84px, 9.6vw, 138px);
+  height: clamp(84px, 9.6vw, 138px);
   border-radius: 50%;
   background: #FFFFFF;
   border: 3.5px solid var(--p-color, #FF6B6B);
@@ -586,6 +606,20 @@ button:disabled {
   flex-shrink: 0;
   transition: transform 180ms var(--ease-bounce);
   z-index: 1;
+}
+.avatar-btn::after {
+  content: "↻";
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 30px;
+  line-height: 30px;
+  background: var(--p-soft);
+  color: var(--ink);
+  font: bold 21px/30px system-ui, sans-serif;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
 }
 .avatar-btn:hover {
   transform: scale(1.06) rotate(-2deg);
@@ -628,8 +662,8 @@ button:disabled {
 }
 
 .color-dot-btn {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--p-color, #FF6B6B), var(--p-dark, #D64545));
   border: 3px solid #FFFFFF;
@@ -680,11 +714,12 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 11px;
+  padding: 7px 12px;
+  white-space: nowrap;
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 800;
-  color: #FFFFFF;
+  color: var(--ink);
   background: var(--team-color, #F59E0B);
   box-shadow: 0 5px 12px -4px rgba(0, 0, 0, 0.25);
   transition: transform 150ms var(--ease-bounce);
@@ -871,6 +906,7 @@ button:disabled {
 
 .peek-shell {
   width: min(880px, 100%);
+  overflow-y: auto;
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -1162,6 +1198,24 @@ button:disabled {
   color: #E11D48;
   animation: urgentBeat 580ms ease-in-out infinite;
 }
+
+.practice-tools { display: none; }
+.practice .practice-tools {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.practice :is(.timer-wrap, #btn-hold-peek, #btn-guessed-it) { display: none; }
+
+#trace-guide {
+  position: absolute;
+  inset: 5%;
+  opacity: 0.26;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+#trace-guide svg { width: 100%; height: 100%; }
+#trace-guide svg > rect:first-child { display: none; }
 
 .draw-topbar-actions {
   display: flex;
@@ -1762,7 +1816,8 @@ button:disabled {
   border-radius: 36px;
   padding: 20px 28px 22px;
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .sunburst {
@@ -1809,12 +1864,16 @@ button:disabled {
   color: var(--ink-muted);
 }
 
+.podium-stage.teams { height: 184px; }
+.podium-stage.crowded { gap: 8px; }
+.podium-stage.crowded .podium-col { min-width: 0; }
+.podium-stage.crowded .podium-avatar { max-width: 100%; height: auto; aspect-ratio: 1; }
 .podium-stage {
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 18px;
-  height: 238px;
+  height: 264px;
   flex-shrink: 0;
 }
 
@@ -2028,6 +2087,7 @@ button:disabled {
 
 .guesser-btn {
   width: 136px;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2251,9 +2311,27 @@ button:disabled {
     justify-content: flex-start;
     overflow-x: auto;
   }
-  .word-choices {
-    grid-template-columns: 1fr;
-  }
+  .word-choices { gap: 8px; }
+  .word-choice-card { padding: 14px 4px; gap: 10px; }
+  .word-choice-art { width: 32vw; height: 32vw; }
+  .word-choice-label { font-size: 1.2rem; }
+  .selected-check { top: 5px; right: 4px; width: 22px; height: 22px; }
+  .peek-who h2 { font-size: 1.2rem; }
+  .peek-footer .btn { padding: 12px; font-size: 1rem; }
+  .header-controls { flex-wrap: wrap; }
+  .count-bar { order: 1; }
+  .practice .practice-tools { order: 1; margin: 0 auto; }
+  .practice .draw-topbar-actions { margin-left: auto; }
+  .draw-topbar-actions .btn { padding: 10px 12px; }
+  .podium-shell { padding: 14px; }
+  .podium-head h2 { font-size: 1.5rem; }
+  .podium-block.place-1 { height: 66px; }
+  .podium-block.place-2 { height: 60px; }
+  .podium-stage.crowded { display: grid; grid-template-columns: repeat(3, 1fr); height: auto; }
+  .podium-stage.crowded .podium-col { width: 100%; max-width: none; }
+  .podium-stage.crowded .podium-avatar { width: 42px; }
+  .podium-stage.crowded .podium-name { font-size: 0.9rem; }
+  .all-ribbons { flex: none; }
   .podium-stage {
     height: 186px;
   }
@@ -2265,6 +2343,136 @@ button:disabled {
   .gallery-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Landscape phones and split-screen tablets */
+@media (min-width: 601px) and (max-width: 1100px) {
+  .setup-header { flex-wrap: wrap; }
+  .setup-shell { padding: 12px 16px; gap: 10px; }
+  .avatar-btn { width: 78px; height: 78px; }
+  .player-card { padding: 10px; gap: 12px; }
+  .players-grid { gap: 12px; }
+  .settings-group { gap: 10px; }
+  .setting-item { gap: 4px; }
+  .settings-group .pill-btn { padding-inline: 10px; }
+  .start-btn { min-width: 150px; padding-inline: 18px; }
+  .setup-footer { gap: 10px; padding-inline: 12px; }
+  .team-badge-btn { padding-inline: 8px; }
+}
+
+@media (max-width: 820px) {
+  .brand-text p { display: none; }
+  .brand-text h1 { font-size: 1.5rem; }
+  .brand-badge { width: 44px; height: 44px; }
+  .count-pill { width: 34px; }
+  #btn-free-draw { padding-inline: 14px; }
+  .artist-pill-name { max-width: 76px; }
+  .draw-topbar, .timer-wrap, .draw-topbar-actions { gap: 6px; }
+  .timer-wrap { min-width: 92px; }
+  .draw-topbar-actions .btn { font-size: 0.9rem; padding-inline: 12px; }
+  .practice-tools .btn { padding: 10px 14px; }
+  .guesser-btn { width: 108px; }
+}
+
+@media (max-height: 740px) and (min-width: 601px) {
+  .draw-screen { padding: 6px; gap: 6px; }
+  .draw-topbar { height: 50px; }
+  .draw-middle { gap: 8px; }
+  .tool-dock {
+    display: grid;
+    grid-template-columns: repeat(2, 48px);
+    width: auto;
+    padding: 6px;
+    gap: 4px;
+    align-content: space-evenly;
+    border-radius: 18px;
+  }
+  .size-row, .tool-group { display: contents; }
+  .tool-btn { width: 48px; height: 44px; border-radius: 12px; }
+  .tool-divider { display: none; }
+  .color-bar-wrap { height: 58px; }
+  .color-bar { height: 48px; padding: 4px 14px 0; }
+  .crayon-body { height: 26px; }
+  .crayon-btn.active { transform: translateY(-7px); }
+  .pass-card { padding: 18px; gap: 12px; }
+  .pass-avatar-wrap, .pass-avatar { width: 25vh; height: 25vh; }
+  .peek-shell { padding: 14px 22px; gap: 14px; }
+  .word-choice-art { width: min(30vh, 184px); height: min(30vh, 184px); }
+  .word-choice-card { padding: 12px; gap: 8px; }
+  .podium-stage { height: 212px; }
+  .podium-avatar { width: 70px; height: 70px; }
+  .podium-block.place-1 { height: 76px; }
+  .podium-block.place-2 { height: 64px; }
+  .podium-block.place-3 { height: 56px; }
+  .podium-shell { gap: 10px; padding: 14px; }
+  .podium-head h2 { font-size: 1.6rem; }
+  .podium-actions .btn { padding-inline: 16px; }
+  .podium-actions { gap: 8px; }
+  .all-ribbons { min-height: 68px; }
+}
+
+@media (max-height: 440px) {
+  .pass-screen, .peek-screen, .summary-screen, .podium-screen { padding: 8px 14px; }
+  .pass-card { padding: 10px; gap: 6px; max-height: 100%; overflow-y: auto; }
+  .pass-title { font-size: 1.6rem; }
+  .pass-sub { font-size: 0.95rem; margin: 0; }
+  .pass-avatar-wrap, .pass-avatar { width: 25vh; height: 25vh; flex-shrink: 0; }
+  .peek-shell, .summary-shell, .modal-card { gap: 8px; padding: 10px 15px; }
+  .peek-mini-avatar { height: 40px; width: 40px; }
+  .peek-who h2 { font-size: 1.18rem; }
+  .peek-who span { font-size: 0.8rem; }
+  .word-choice-card { padding: 6px; gap: 3px; }
+  .word-choice-label { font-size: 1.2rem; }
+  .word-diff-badge { padding: 3px 12px; }
+  .peek-overlay-card { padding: 10px 18px; }
+  .peek-overlay-art { width: 36vh; height: 36vh; }
+  .peek-overlay-word { font-size: 1.4rem; }
+  .tool-dock { grid-template-columns: repeat(3, 46px); }
+  .tool-btn { width: 46px; }
+  .btn-lg { padding-block: 10px; font-size: 1.04rem; }
+  .guesser-grid { gap: 6px; }
+  .guesser-btn { padding: 8px 4px; font-size: 0.95rem; width: 100px; }
+  .guesser-avatar { width: 52px; height: 52px; }
+  .modal-actions .btn { padding-inline: 12px; font-size: 0.9rem; }
+  .modal-actions { gap: 6px; }
+  .summary-body { grid-template-columns: 1.15fr 1fr; gap: 8px; }
+  .summary-banner h2 { font-size: 1.35rem; }
+  .summary-banner p { font-size: 0.88rem; }
+  .reveal-svg { width: 44px; height: 44px; }
+  .reveal-word { font-size: 1.2rem; }
+  .scoreboard-card, .easel-card { padding: 6px; gap: 4px; }
+  .score-row { padding: 4px 6px; gap: 5px; }
+  .score-avatar { width: 30px; height: 30px; }
+  .podium-stage, .podium-stage.teams { height: 144px; }
+  .podium-col { gap: 2px; }
+  .podium-avatar { width: 42px; height: 42px; padding: 1px; }
+  .podium-crown { width: 32px; height: 22px; }
+  .podium-block.place-1, .podium-block.place-2, .podium-block.place-3 { height: 54px; }
+  .podium-head p { display: none; }
+  .podium-head h2 { font-size: 1.3rem; }
+  .podium-shell { padding: 6px; gap: 6px; }
+  .podium-actions .btn { padding: 10px 14px; }
+}
+
+@media (max-width: 600px) {
+  .setup-shell { padding-inline: 10px; }
+  .setup-footer { padding: 10px; }
+  .settings-group .pill-btn { padding-inline: 8px; }
+  .setting-item { gap: 4px; }
+  .players-hint { font-size: 0.8rem; }
+  .mode-row .pill-btn { padding-inline: 9px; }
+  .header-controls { width: 100%; }
+  .header-controls .icon-btn { margin-left: auto; }
+  .pass-card { padding: 20px 12px; }
+  .pass-title { font-size: 1.65rem; overflow-wrap: anywhere; }
+  .btn { max-width: 100%; white-space: normal; }
+  .peek-screen, .summary-screen, .podium-screen { padding: 10px; }
+  .peek-shell, .summary-shell { padding: 14px; }
+  .summary-body { grid-template-columns: 1fr; grid-auto-rows: max-content; }
+  .easel-card { min-height: 230px; }
+  .summary-top { flex-wrap: wrap; }
+  .count-bar { padding-left: 10px; gap: 2px; }
+  .turns-chip { padding-inline: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2300,11 +2508,17 @@ button:disabled {
             </div>
             <div class="brand-text">
               <h1>Doodle Party</h1>
-              <p>Kids Drawing Game &bull; 2&ndash;6 Players</p>
+              <p>Draw, guess &amp; collect stars!</p>
             </div>
           </div>
 
           <div class="header-controls">
+            <button id="btn-free-draw" type="button" class="btn btn-purple">
+              <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="m3 21 1-5L16 4l4 4L8 20zM14 6l4 4M5 15l4 4M4 3v6M1 6h6M18 15v6M15 18h6"/>
+              </svg>
+              Free Draw
+            </button>
             <div class="count-bar" role="group" aria-label="Number of players">
               <span class="count-label">Players</span>
               <div id="player-count-buttons" class="segmented glider-coral" style="background:rgba(58,46,102,0.06);">
@@ -2322,7 +2536,7 @@ button:disabled {
             <button class="pill-btn" data-mode="teams2" id="mode-teams2" type="button">2 Teams</button>
             <button class="pill-btn" data-mode="teams3" id="mode-teams3" type="button">3 Teams</button>
           </div>
-          <div class="players-hint" id="mode-hint">Tap an animal to switch &bull; Tap the color dot to swap colors</div>
+          <div class="players-hint" id="mode-hint" role="status">Tap an animal to switch &bull; Tap the color dot to swap colors</div>
         </div>
 
         <main id="players-grid" class="players-grid" aria-label="Player cards"></main>
@@ -2411,6 +2625,10 @@ button:disabled {
           <span class="artist-pill-name" id="draw-artist-name">Kitty</span>
         </div>
 
+        <div class="practice-tools">
+          <button id="btn-guide" class="btn btn-yellow" type="button" aria-pressed="false" aria-controls="trace-guide">Show Guide</button>
+          <button id="btn-new-guide" class="btn btn-purple" type="button">New Picture</button>
+        </div>
         <div class="timer-wrap">
           <div class="timer-track" id="timer-track">
             <div class="timer-fill" id="timer-fill"></div>
@@ -2463,7 +2681,7 @@ button:disabled {
                 <path d="M7 17 A5 5 0 0 1 17 17" stroke="#FACC15" stroke-width="2.6"/>
                 <path d="M10 17 A2 2 0 0 1 14 17" stroke="#38BDF8" stroke-width="2.6"/>
               </svg>
-              <span>Rain</span>
+              <span>Rainbow</span>
             </button>
             <button class="tool-btn" id="tool-fill" type="button" title="Fill Bucket" aria-label="Fill Bucket">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2518,6 +2736,7 @@ button:disabled {
 
         <div class="canvas-stage">
           <canvas id="draw-canvas"></canvas>
+          <div id="trace-guide" hidden aria-hidden="true"></div>
           <div id="fill-ripple-layer" aria-hidden="true"></div>
 
           <div id="peek-overlay" class="peek-overlay" aria-hidden="true">
@@ -2605,6 +2824,7 @@ button:disabled {
       <div id="guesser-grid" class="guesser-grid"></div>
       <div class="modal-actions">
         <button id="btn-everyone-helped" class="btn btn-yellow" type="button">Everyone Helped! (+1 Artist)</button>
+        <button id="btn-no-guess" class="btn btn-soft" type="button">No Guess (0 stars)</button>
         <button id="btn-guesser-secondary" class="btn btn-soft" type="button">Keep Drawing</button>
       </div>
     </div>
@@ -2640,7 +2860,7 @@ button:disabled {
   <div id="modal-confirm-exit" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title">
     <div class="modal-card" style="width:min(460px,100%);">
       <h3 id="exit-modal-title">Go back to Setup?</h3>
-      <p>The current game scores will be cleared.</p>
+      <p id="exit-message">The current game scores will be cleared.</p>
       <div class="modal-actions">
         <button id="btn-exit-cancel" class="btn btn-green" type="button">Keep Playing</button>
         <button id="btn-exit-confirm" class="btn btn-danger" type="button">Back to Setup</button>
@@ -2889,6 +3109,7 @@ button:disabled {
   window.WORD_CATEGORIES = [
     { id: 'all',     label: 'All Packs' },
     { id: 'easy',    label: 'Easy Kids' },
+    { id: 'ocean',   label: 'Under the Sea' },
     { id: 'animals', label: 'Animals' },
     { id: 'food',    label: 'Yummies' },
     { id: 'nature',  label: 'Nature' },
@@ -2900,6 +3121,114 @@ button:disabled {
     `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="120" height="120" rx="18" fill="${bg}"/>${body}</svg>`;
 
   window.WORDS = [
+    // ==================== UNDER THE SEA (12) ====================
+    {
+      id: 'whale', word: 'Whale', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#17456D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M47 36Q46 14 34 19M49 34Q58 10 65 20" stroke="#38BDF8" fill="none"/>
+        <path d="M80 69Q94 70 94 53Q78 50 81 35Q94 33 98 43Q103 32 113 34Q117 49 103 54Q101 95 55 99Q11 100 11 68A35 33 0 0 1 80 69Z" fill="#60A5FA"/>
+        <path d="M15 82Q47 94 66 81Q95 83 101 66Q97 96 55 99Q26 99 15 82Z" fill="#E0F2FE"/>
+        <path d="M48 74Q51 97 74 84" fill="#3B82F6"/><path d="M18 74Q24 80 31 74" fill="none"/>
+        <circle cx="36" cy="64" r="3.5" fill="#17456D"/></g>`, '#E0F7FF')
+    },
+    {
+      id: 'starfish', word: 'Starfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<path d="M48 41Q60 -19 72 41Q136 39 84 70Q108 127 60 90Q12 127 36 70Q-16 39 48 41Z" fill="#FB923C" stroke="#9A3412" stroke-width="4" stroke-linejoin="round"/>
+        <g fill="#FFDE89"><circle cx="60" cy="32" r="4"/><circle cx="60" cy="43" r="3"/><circle cx="31" cy="53" r="4"/><circle cx="89" cy="53" r="4"/><circle cx="43" cy="86" r="4"/><circle cx="77" cy="86" r="4"/></g>
+        <circle cx="49" cy="59" r="4" fill="#652A19"/><circle cx="71" cy="59" r="4" fill="#652A19"/>
+        <path d="M52 70Q60 79 68 70" fill="none" stroke="#652A19" stroke-width="3.5" stroke-linecap="round"/>`, '#CCFBF1')
+    },
+    {
+      id: 'jellyfish', word: 'Jellyfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g fill="none" stroke-linecap="round" stroke-width="6">
+        <path d="M36 60C16 72 50 83 30 97M68 60C48 75 82 84 62 104" stroke="#A855F7"/>
+        <path d="M52 60C34 77 68 86 48 102M84 60C68 75 99 82 83 96" stroke="#EC4899"/></g>
+        <path d="M18 58C18 -2 102 -2 102 58Q91 74 81 58Q70 74 60 58Q49 74 39 58Q28 74 18 58Z" stroke="#86198F" stroke-width="3.5" fill="#F9A8D4"/>
+        <path d="M31 38Q35 29 47 26" stroke="#FFF" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <g fill="#581C87"><circle cx="46" cy="43" r="4"/><circle cx="74" cy="43" r="4"/></g>
+        <path d="M54 48Q60 56 66 48" stroke="#581C87" stroke-width="3.5" stroke-linecap="round" fill="none"/>`, '#F5F3FF')
+    },
+    {
+      id: 'shell', word: 'Seashell', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#BE496E" stroke-width="3.5" stroke-linejoin="round">
+        <rect x="37" y="84" width="46" height="16" rx="7" fill="#FDA4AF"/>
+        <path d="M48 93L14 61Q3 42 23 39Q22 19 43 27Q60 7 77 27Q98 19 97 39Q117 42 106 61L72 93Z" fill="#FBCFE8"/>
+        <path d="M23 39L51 88M43 27L57 88M77 27L63 88M97 39L69 88" fill="none" stroke="#E87996" stroke-linecap="round"/></g>`, '#FFF7ED')
+    },
+    {
+      id: 'anchor', word: 'Anchor', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g fill="none" stroke="#254E80" stroke-width="9" stroke-linecap="round">
+        <circle cx="60" cy="24" r="11"/><path d="M60 35V99M36 48H84M21 68Q26 91 60 99Q94 91 99 68"/></g>
+        <path d="M10 78L17 54L37 71ZM83 71L103 54L110 78Z" fill="#254E80" stroke="#254E80" stroke-width="4" stroke-linejoin="round"/>`, '#DBEAFE')
+    },
+    {
+      id: 'pufferfish', word: 'Pufferfish', category: 'ocean', difficulty: 'easy',
+      svg: S(`<g stroke="#92400E" stroke-width="3" stroke-linejoin="round">
+        <path d="M82 60L108 42V78Z" fill="#F97316"/>
+        <path d="M17 51L9 39L25 38L24 21L39 27L47 11L57 23L72 12L74 29L92 25L88 43L102 51L91 62L101 76L85 80L86 97L70 92L62 108L49 97L35 105L32 89L14 91L20 74L7 65Z" fill="#FCD34D"/>
+        <path d="M67 55Q96 60 67 72Z" fill="#FB923C"/>
+        <circle cx="39" cy="51" r="11" fill="#FFF"/><circle cx="35" cy="52" r="4" fill="#422006"/>
+        <ellipse cx="21" cy="65" rx="10" ry="6" fill="#FB923C"/></g>
+        <g fill="#D97706"><circle cx="55" cy="37" r="4"/><circle cx="67" cy="42" r="3"/><circle cx="38" cy="78" r="4"/><circle cx="56" cy="83" r="3"/></g>`, '#ECFEFF')
+    },
+    {
+      id: 'crab', word: 'Crab', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g fill="none" stroke="#B91C1C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M37 68L16 60L9 77M35 74L18 77L16 91M40 79L28 89V99M83 68L104 60L111 77M85 74L102 77L104 91M80 79L92 89V99M31 65L21 42M89 65L99 42"/>
+        <path d="M14 18L21 32L34 23C45 51 11 57 9 35Q8 26 14 18ZM106 18L99 32L86 23C75 51 109 57 111 35Q112 26 106 18Z" fill="#F87171" stroke-width="3.5"/>
+        <ellipse cx="60" cy="65" rx="34" ry="23" fill="#F87171" stroke-width="3.5"/>
+        <circle cx="46" cy="42" r="10" fill="#FFF" stroke-width="3"/><circle cx="74" cy="42" r="10" fill="#FFF" stroke-width="3"/>
+        <path d="M50 65Q60 78 70 65" stroke="#7F1D1D" stroke-width="3.5"/></g>
+        <circle cx="48" cy="42" r="4"/><circle cx="72" cy="42" r="4"/>`, '#FFF7ED')
+    },
+    {
+      id: 'octopus', word: 'Octopus', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g fill="none" stroke-linecap="round">
+        <path d="M42 62Q25 83 12 66M78 62Q95 83 108 66M42 66Q32 103 15 86M78 66Q88 103 105 86M47 72Q49 104 30 101M73 72Q71 104 90 101M56 76L51 106M64 76L69 106" stroke="#7E22CE" stroke-width="10"/>
+        <ellipse cx="60" cy="46" rx="35" ry="34" fill="#C084FC" stroke="#6B21A8" stroke-width="3.5"/>
+        <path d="M37 34Q40 26 49 24" stroke="#F3E8FF" stroke-width="6"/>
+        <path d="M52 55Q60 65 68 55" stroke="#4C1D95" stroke-width="4"/></g>
+        <circle cx="46" cy="44" r="5" fill="#4C1D95"/><circle cx="74" cy="44" r="5" fill="#4C1D95"/>`, '#E0F2FE')
+    },
+    {
+      id: 'submarine', word: 'Submarine', category: 'ocean', difficulty: 'fun',
+      svg: S(`<g stroke="#92400E" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M49 40V21Q49 14 56 14H73V24H60V40" fill="#FBBF24"/>
+        <rect x="38" y="35" width="34" height="16" rx="6" fill="#FB923C"/>
+        <path d="M30 70L8 51V90Z" fill="#F97316"/>
+        <rect x="21" y="46" width="90" height="48" rx="24" fill="#FDE047"/>
+        <g fill="#7DD3FC"><circle cx="44" cy="69" r="8"/><circle cx="66" cy="69" r="8"/><circle cx="88" cy="69" r="8"/></g></g>
+        <g fill="none" stroke="#38BDF8" stroke-width="3"><circle cx="91" cy="33" r="4"/><circle cx="101" cy="18" r="7"/></g>`, '#E0F2FE')
+    },
+    {
+      id: 'lighthouse', word: 'Lighthouse', category: 'ocean', difficulty: 'fun',
+      svg: S(`<path d="M52 30L8 14V46ZM68 30L112 14V46Z" fill="#FDE047"/>
+        <g stroke="#334155" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M47 40L37 101H83L73 40Z" fill="white"/>
+        <path d="M44 55L76 55L79 70H41ZM39 84H81L83 101H37Z" fill="#F43F5E" stroke="none"/>
+        <rect x="46" y="22" width="28" height="17" fill="#FACC15"/>
+        <path d="M39 22L60 7L81 22ZM39 39H81V46H39Z" fill="#E11D48"/>
+        <path d="M54 101V90Q60 81 66 90V101Z" fill="#475569"/></g>
+        <path d="M11 103Q23 93 35 103T59 103T83 103T107 103" fill="none" stroke="#0EA5E9" stroke-width="6" stroke-linecap="round"/>`, '#F0F9FF')
+    },
+    {
+      id: 'dolphin', word: 'Dolphin', category: 'ocean', difficulty: 'fun',
+      svg: S(`<path d="M20 56Q21 33 48 31Q59 14 76 17Q66 23 66 34Q98 44 95 79Q108 77 112 91Q102 87 93 91Q85 104 71 100Q74 88 84 82Q76 62 59 62Q59 73 46 78L43 62Q11 76 7 65Q6 60 20 56Z" fill="#60A5FA" stroke="#1E3A8A" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M24 63Q45 44 72 61L59 60L43 60Z" fill="#DBEAFE"/>
+        <circle cx="32" cy="48" r="4" fill="#172554"/>
+        <path d="M10 92Q20 82 30 92T50 92" fill="none" stroke="#2DD4BF" stroke-width="5" stroke-linecap="round"/>`, '#ECFEFF')
+    },
+    {
+      id: 'sandcastle', word: 'Sandcastle', category: 'ocean', difficulty: 'fun',
+      svg: S(`<ellipse cx="60" cy="98" rx="55" ry="11" fill="#FDE68A"/>
+        <g stroke="#92400E" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M58 42V10L85 19L58 28" fill="#FB7185"/>
+        <path d="M37 94L41 39H51V47H67V39H77L82 94Z" fill="#FDE68A"/>
+        <path d="M13 98L17 59H28V67H38V59H48L46 98ZM74 98L72 59H82V67H92V59H103L107 98Z" fill="#FBBF24"/>
+        <path d="M51 98V82Q60 70 69 82V98" fill="#B45309"/></g>
+        <g fill="#92400E"><rect x="55" y="54" width="9" height="13" rx="4"/><circle cx="30" cy="81" r="4"/><circle cx="90" cy="81" r="4"/></g>`, '#E0F2FE')
+    },
+
     // ==================== ANIMALS (16) ====================
     {
       id: 'cat', word: 'Cat', category: 'animals', difficulty: 'easy',
@@ -3719,6 +4048,8 @@ button:disabled {
       this.undoStack = [];
       this.redoStack = [];
       this.maxUndo = 30;
+      this.historyBudget = 64 * 1024 * 1024;
+      this.previousPixels = null;
       this.pendingTempErase = false;
 
       this.bindEvents();
@@ -3742,6 +4073,7 @@ button:disabled {
       window.addEventListener('pointermove', this.handlePointerMove);
       window.addEventListener('pointerup', this.handlePointerUp);
       window.addEventListener('pointercancel', this.handlePointerUp);
+      this.canvas.addEventListener('lostpointercapture', this.handlePointerUp);
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
       if (window.ResizeObserver) {
@@ -3754,14 +4086,16 @@ button:disabled {
     resize(preserveContent = true) {
       const parent = this.canvas.parentElement;
       if (!parent) return;
-      const rect = parent.getBoundingClientRect();
-      const w = Math.floor(rect.width);
-      const h = Math.floor(rect.height);
+      // Layout size is independent of the screen transition's CSS transform.
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
       if (w < 20 || h < 20) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (w === this.cssWidth && h === this.cssHeight && dpr === this.dpr) return;
 
+      this.finishStroke();
+      this.previousPixels = null;
       let snapshot = null;
       if (preserveContent && this.canvas.width > 0 && this.canvas.height > 0 && this.cssWidth > 0) {
         snapshot = document.createElement('canvas');
@@ -3791,8 +4125,12 @@ button:disabled {
     }
 
     resetBlank() {
-      this.drawing = false;
-      this.activePointerId = null;
+      this.finishStroke();
+      this.previousPixels = null;
+      this.tool = 'brush';
+      this.color = '#1E2433';
+      this.brushSizeKey = 'medium';
+      this.palmGuard = false;
       this.undoStack = [];
       this.redoStack = [];
       this.strokeCount = 0;
@@ -3808,11 +4146,13 @@ button:disabled {
     }
 
     setTool(tool) {
+      this.finishStroke();
       this.tool = tool;
       this.emitState();
     }
 
     setColor(hex) {
+      this.finishStroke();
       this.color = hex;
       if (this.tool === 'eraser' || this.tool === 'rainbow') {
         this.tool = 'brush';
@@ -3821,6 +4161,7 @@ button:disabled {
     }
 
     setBrushSize(key) {
+      this.finishStroke();
       if (BRUSH_SIZES[key]) {
         this.brushSizeKey = key;
         if (this.tool === 'fill') this.tool = 'brush';
@@ -3835,89 +4176,96 @@ button:disabled {
     }
 
     togglePalmGuard() {
+      this.finishStroke();
       this.palmGuard = !this.palmGuard;
       this.emitState();
       return this.palmGuard;
     }
 
-    captureSnapshot() {
-      if (this.canvas.width <= 0 || this.canvas.height <= 0) return null;
-      try {
-        return this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
-      } catch (e) {
-        return null;
+    beginChange() {
+      if (!this.previousPixels) {
+        this.previousPixels = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
       }
     }
 
-    restoreSnapshot(snap) {
-      if (!snap) return;
-      if (snap.width === this.canvas.width && snap.height === this.canvas.height) {
-        this.ctx.putImageData(snap, 0, 0);
-      } else {
-        const tmp = document.createElement('canvas');
-        tmp.width = snap.width;
-        tmp.height = snap.height;
-        tmp.getContext('2d').putImageData(snap, 0, 0);
-        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        this.ctx.drawImage(tmp, 0, 0, this.cssWidth, this.cssHeight);
+    commitChange() {
+      // Only retain the affected rectangle. Thirty full Tab S9 frames cost over 300 MiB.
+      const { width, height } = this.canvas;
+      const before = this.previousPixels;
+      const after = this.ctx.getImageData(0, 0, width, height);
+      this.previousPixels = after;
+      const oldPixels = new Uint32Array(before.data.buffer);
+      const newPixels = new Uint32Array(after.data.buffer);
+      let left = width, top = height, right = -1, bottom = -1;
+      for (let y = 0; y < height; y++) {
+        const row = y * width;
+        let x = 0;
+        while (x < width && oldPixels[row + x] === newPixels[row + x]) x++;
+        if (x === width) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        bottom = y;
+        x = width - 1;
+        while (x > right && oldPixels[row + x] === newPixels[row + x]) x--;
+        right = Math.max(right, x);
       }
-    }
+      if (right < 0) return; // An unchanged fill or clear must not discard redo.
 
-    pushUndo() {
-      const snap = this.captureSnapshot();
-      if (!snap) return;
-      this.undoStack.push(snap);
-      if (this.undoStack.length > this.maxUndo) {
-        this.undoStack.shift();
+      const w = right - left + 1, h = bottom - top + 1;
+      let pixels = before;
+      if (w !== width || h !== height) {
+        pixels = this.ctx.createImageData(w, h);
+        const patch = new Uint32Array(pixels.data.buffer);
+        for (let y = 0; y < h; y++) {
+          const i = (top + y) * width + left;
+          patch.set(oldPixels.subarray(i, i + w), y * w);
+        }
       }
       this.redoStack = [];
+      this.undoStack.push({ left, top, pixels });
+      let bytes = this.undoStack.reduce((sum, entry) => sum + entry.pixels.data.byteLength, 0);
+      while (this.undoStack.length > 1 &&
+             (bytes > this.historyBudget || this.undoStack.length > this.maxUndo)) {
+        bytes -= this.undoStack.shift().pixels.data.byteLength;
+      }
       this.emitState();
+    }
+
+    swapChange(source, target) {
+      if (!source.length) return false;
+      const { left, top, pixels } = source.pop();
+      const current = this.ctx.getImageData(left, top, pixels.width, pixels.height);
+      target.push({ left, top, pixels: current });
+      this.ctx.putImageData(pixels, left, top);
+      this.previousPixels = null;
+      this.emitState();
+      return true;
     }
 
     undo() {
-      if (this.undoStack.length === 0) return false;
-      const current = this.captureSnapshot();
-      if (current) {
-        this.redoStack.push(current);
-        if (this.redoStack.length > this.maxUndo) {
-          this.redoStack.shift();
-        }
-      }
-      const snap = this.undoStack.pop();
-      this.restoreSnapshot(snap);
-      this.emitState();
-      return true;
+      this.finishStroke();
+      return this.swapChange(this.undoStack, this.redoStack);
     }
 
     redo() {
-      if (this.redoStack.length === 0) return false;
-      const current = this.captureSnapshot();
-      if (current) {
-        this.undoStack.push(current);
-        if (this.undoStack.length > this.maxUndo) {
-          this.undoStack.shift();
-        }
-      }
-      const snap = this.redoStack.pop();
-      this.restoreSnapshot(snap);
-      this.emitState();
-      return true;
+      this.finishStroke();
+      return this.swapChange(this.redoStack, this.undoStack);
     }
 
     clear() {
-      this.pushUndo();
-      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.finishStroke();
+      this.beginChange();
       this.ctx.fillStyle = '#FFFFFF';
       this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
       this.strokeCount = 0;
-      this.emitState();
+      this.commitChange();
     }
 
     getCanvasPoint(ev) {
       const rect = this.canvas.getBoundingClientRect();
       return {
-        x: ev.clientX - rect.left,
-        y: ev.clientY - rect.top,
+        x: (ev.clientX - rect.left) * this.cssWidth / rect.width,
+        y: (ev.clientY - rect.top) * this.cssHeight / rect.height,
         pressure: typeof ev.pressure === 'number' ? ev.pressure : 0.5,
         pointerType: ev.pointerType || 'mouse',
         time: ev.timeStamp || performance.now()
@@ -3942,10 +4290,11 @@ button:disabled {
     }
 
     isPenSideOrEraser(ev) {
-      return ev.pointerType === 'pen' && (ev.buttons === 32 || ev.buttons === 2 || ev.button === 5 || ev.button === 2);
+      return ev.pointerType === 'pen' && ((ev.buttons & 34) !== 0 || ev.button === 5 || ev.button === 2);
     }
 
     onPointerDown(ev) {
+      if (this.drawing) return;
       if (this.palmGuard && ev.pointerType === 'touch') return;
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
 
@@ -3956,13 +4305,13 @@ button:disabled {
       const effectiveTool = this.pendingTempErase ? 'eraser' : this.tool;
       const pt = this.getCanvasPoint(ev);
 
-      this.pushUndo();
+      this.beginChange();
 
       if (effectiveTool === 'fill') {
-        this.floodFill(Math.round(pt.x * this.dpr), Math.round(pt.y * this.dpr), this.color);
+        this.floodFill(Math.floor(pt.x * this.dpr), Math.floor(pt.y * this.dpr), this.color);
         this.onFillRipple(pt.x, pt.y, this.color);
         this.strokeCount += 1;
-        this.emitState();
+        this.commitChange();
         return;
       }
 
@@ -3989,7 +4338,6 @@ button:disabled {
 
       this.drawDot(pt, effectiveTool);
       this.strokeCount += 1;
-      this.emitState();
     }
 
     onPointerMove(ev) {
@@ -4020,6 +4368,24 @@ button:disabled {
 
     onPointerUp(ev) {
       if (!this.drawing || ev.pointerId !== this.activePointerId) return;
+      this.finishStroke(ev.type === 'pointerup' ? this.getCanvasPoint(ev) : null);
+    }
+
+    finishStroke(end = null) {
+      if (!this.drawing) return;
+      const pointerId = this.activePointerId;
+      const tool = this.pendingTempErase ? 'eraser' : this.tool;
+      if (tool === 'glow' && this.strokeBaseCanvas) {
+        const last = this.strokePoints[this.strokePoints.length - 1];
+        if (end && Math.hypot(end.x - last.x, end.y - last.y) > 0.7) {
+          this.strokePoints.push(end);
+          this.renderSeamlessGlowStroke();
+        }
+      } else {
+        // Quadratic smoothing lags by half a segment. Finish at the actual pen tip.
+        if (end) this.drawSegment(end, tool);
+        this.drawSegment(this.lastPoint, tool, true);
+      }
       this.drawing = false;
       this.activePointerId = null;
       this.lastPoint = null;
@@ -4028,8 +4394,9 @@ button:disabled {
       this.strokeBaseCanvas = null;
       this.pendingTempErase = false;
       try {
-        this.canvas.releasePointerCapture(ev.pointerId);
+        this.canvas.releasePointerCapture(pointerId);
       } catch (e) {}
+      this.commitChange();
     }
 
     renderSeamlessGlowStroke() {
@@ -4118,7 +4485,7 @@ button:disabled {
       ctx.restore();
     }
 
-    drawSegment(pt, effectiveTool) {
+    drawSegment(pt, effectiveTool, finish = false) {
       const ctx = this.ctx;
       const prev = this.lastPoint;
       const midPrev = this.lastMid;
@@ -4131,7 +4498,7 @@ button:disabled {
       const dx = pt.x - prev.x;
       const dy = pt.y - prev.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 0.7) return;
+      if (finish ? Math.hypot(prev.x - midPrev.x, prev.y - midPrev.y) < 0.1 : dist < 0.7) return;
 
       const dt = Math.max(1, pt.time - prev.time);
       const mid = { x: (prev.x + pt.x) / 2, y: (prev.y + pt.y) / 2 };
@@ -4318,6 +4685,16 @@ button:disabled {
     crown: `<svg viewBox="0 0 48 32" class="podium-crown" xmlns="http://www.w3.org/2000/svg"><polygon points="4,28 8,8 17,18 24,4 31,18 40,8 44,28" fill="#FACC15" stroke="#B45309" stroke-width="2.8" stroke-linejoin="round"/><rect x="4" y="25" width="40" height="5" rx="2.5" fill="#F59E0B" stroke="#B45309" stroke-width="2"/></svg>`
   };
 
+  // Small pen doodles in the corners of the six player cards.
+  const DOODLES = [
+    'M8 33 Q40 1 48 26 T79 24 M91 11 L94 20 104 23 94 27 90 37 87 27 77 23 87 20Z',
+    'M4 37 Q40 47 39 28 C38 15 17 25 31 34 Q40 41 60 22 M57 16 102 4 74 39 70 24Z M70 24 102 4',
+    'M5 36 Q24 12 37 31 T67 25 M74 32 C47 12 74 2 79 18 C94 0 109 17 74 32Z',
+    'M8 35 Q10 6 43 13 T56 28 Q38 18 71 18 M90 2 74 22 85 22 79 39 101 15 88 15Z',
+    'M9 30 Q25 12 38 28 Q49 39 64 25 M83 16 C66 1 60 25 76 23 C58 42 90 42 85 27 C105 40 108 15 91 19 C103 2 79 1 83 16Z',
+    'M8 29 C19 7 49 40 58 19 M66 29 Q80 1 101 23 M69 34 Q80 11 100 28 M74 37 Q82 21 96 33'
+  ];
+
   const RIBBONS = [
     'Grand Champion',
     'Super Artist',
@@ -4365,13 +4742,13 @@ button:disabled {
         mode: ['solo', 'teams2', 'teams3'].includes(parsed.mode) ? parsed.mode : 'solo',
         timerSeconds: [0, 60, 90, 120].includes(Number(parsed.timerSeconds)) ? Number(parsed.timerSeconds) : 90,
         rounds: [1, 2, 3].includes(Number(parsed.rounds)) ? Number(parsed.rounds) : 2,
-        pack: parsed.pack || 'all',
+        pack: window.WORD_CATEGORIES.some(c => c.id === parsed.pack) ? parsed.pack : 'all',
         players: parsed.players.slice(0, 6).map((p, i) => ({
           id: i,
           name: (typeof p.name === 'string' && p.name.trim()) ? p.name.trim().slice(0, 14) : window.AVATARS[i].defaultName,
           avatarId: getAvatarById(p.avatarId).id,
           colorId: getColorById(p.colorId).id,
-          team: Number(p.team) || 0
+          team: Number.isInteger(p.team) && p.team >= 0 && p.team < (parsed.mode === 'teams3' ? 3 : 2) ? p.team : 0
         }))
       };
     } catch (e) {
@@ -4383,9 +4760,12 @@ button:disabled {
     config: loadConfig(),
     screen: 'setup',
     match: null,
+    practice: null,
     drawingCanvas: null,
     timerHandle: null,
     timerPaused: false,
+    remainingMs: 0,
+    deadline: 0,
     secondsLeft: 90,
     guesserModalReason: 'guessed',
     confettiParticles: [],
@@ -4438,17 +4818,15 @@ button:disabled {
       el.classList.toggle('active', el.id === `screen-${name}`);
     });
     if (name === 'setup') {
+      state.match = null;
+      state.practice = null;
       resetAmbientOrbs();
       requestAnimationFrame(() => updateAllGliders());
     } else if (name === 'podium') {
       setAmbientOrbs('#FDE68A', '#DDD6FE', '#BAE6FD');
     } else if (name === 'draw') {
-      requestAnimationFrame(() => {
-        if (state.drawingCanvas) {
-          state.drawingCanvas.resize(false);
-          state.drawingCanvas.resetBlank();
-        }
-      });
+      state.drawingCanvas.resize(false);
+      state.drawingCanvas.resetBlank();
     }
   }
 
@@ -4469,6 +4847,7 @@ button:disabled {
   }
 
   function updateMuteIcon() {
+    $('btn-mute').setAttribute('aria-pressed', String(window.SoundFX.muted));
     $('btn-mute').innerHTML = window.SoundFX.muted ? ICONS.soundOff : ICONS.soundOn;
   }
 
@@ -4625,12 +5004,15 @@ button:disabled {
     });
 
     const modeHint = $('mode-hint');
-    if (state.config.mode === 'solo') {
-      modeHint.textContent = 'Tap an animal to switch \u2022 Tap the color dot to swap colors';
-    } else if (state.config.mode === 'teams2') {
-      modeHint.textContent = '2 Teams mode \u2022 Tap a team badge on any card to swap teams';
+    const missingTeam = emptyTeam();
+    $('btn-start-game').disabled = !!missingTeam;
+    modeHint.classList.toggle('warning', !!missingTeam);
+    if (missingTeam) {
+      modeHint.textContent = `Tap a team badge to add a player to ${missingTeam.name}.`;
+    } else if (state.config.mode === 'solo') {
+      modeHint.textContent = 'Tap an animal or color to change it. Tap a name to edit.';
     } else {
-      modeHint.textContent = '3 Teams (2v2v2) \u2022 Tap a team badge on any card to swap teams';
+      modeHint.textContent = 'Tap a team badge to change teams. Each team needs a player.';
     }
 
     document.querySelectorAll('#timer-pills .pill-btn').forEach((btn) => {
@@ -4641,10 +5023,14 @@ button:disabled {
     });
     $('turns-summary').textContent = `${state.config.playerCount * state.config.rounds} turns`;
     $('pack-select').value = state.config.pack;
+    document.querySelectorAll('.segmented button').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+    });
 
     const grid = $('players-grid');
     grid.innerHTML = '';
     const count = state.config.playerCount;
+    grid.dataset.count = String(count);
     const isTeamMode = state.config.mode !== 'solo';
     const maxTeams = state.config.mode === 'teams3' ? 3 : 2;
 
@@ -4735,6 +5121,7 @@ button:disabled {
         tBtn.className = 'team-badge-btn';
         tBtn.style.setProperty('--team-color', teamObj.color);
         tBtn.textContent = teamObj.name;
+        tBtn.setAttribute('aria-label', 'Player ' + (i + 1) + ', ' + teamObj.name + '. Tap to change team.');
         tBtn.addEventListener('click', () => {
           window.SoundFX.pop();
           p.team = (teamIdx + 1) % maxTeams;
@@ -4748,6 +5135,9 @@ button:disabled {
       info.appendChild(input);
       info.appendChild(bottom);
 
+      card.innerHTML = `<svg class="card-doodle" viewBox="0 0 110 46" aria-hidden="true">
+        <path d="${DOODLES[i]}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
       card.appendChild(avatarBtn);
       card.appendChild(info);
       grid.appendChild(card);
@@ -4765,28 +5155,65 @@ button:disabled {
     return byCat.length >= 2 ? byCat : window.WORDS.slice();
   }
 
-  function pickTwoWords() {
-    const pool = filteredWordPool();
-    let available = pool.filter((w) => !state.match.usedWordIds.has(w.id));
-    if (available.length < 2) {
-      state.match.usedWordIds.clear();
-      available = pool.slice();
-    }
-    const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
-    const easy = shuffle(available.filter((w) => w.difficulty === 'easy'));
-    const fun = shuffle(available.filter((w) => w.difficulty === 'fun'));
+  function emptyTeam() {
+    const { mode, players, playerCount } = state.config;
+    if (mode === 'solo') return null;
+    return TEAMS.slice(0, mode === 'teams3' ? 3 : 2)
+      .find(team => !players.slice(0, playerCount).some(p => p.team === team.id));
+  }
 
-    let picked = [];
-    if (easy.length > 0 && fun.length > 0) {
-      picked = [easy[0], fun[0]];
-    } else {
-      picked = shuffle(available).slice(0, 2);
+  // Finish each pack before recycling it, even when an odd card is left.
+  function dealCards(deck, count) {
+    const pool = filteredWordPool();
+    const picked = [];
+    for (let i = 0; i < count; i++) {
+      let available = pool.filter(w => !deck.usedWordIds.has(w.id));
+      if (!available.length) {
+        deck.usedWordIds.clear();
+        available = pool.filter(w => !picked.includes(w));
+      }
+      const fresh = available.filter(w => !deck.choices.includes(w));
+      if (fresh.length) available = fresh;
+      if (count === 2) {
+        const preferred = available.filter(w => i === 0
+          ? w.difficulty === 'easy' : w.difficulty !== picked[0].difficulty);
+        if (preferred.length) available = preferred;
+      }
+      const word = available[Math.floor(Math.random() * available.length)];
+      deck.usedWordIds.add(word.id);
+      picked.push(word);
     }
-    picked.forEach((w) => state.match.usedWordIds.add(w.id));
-    return picked;
+    deck.choices = picked;
+    deck.selectedWord = picked[0];
+  }
+
+  function setGuideVisible(visible) {
+    $('trace-guide').hidden = !visible;
+    $('btn-guide').textContent = visible ? 'Hide Guide' : 'Show Guide';
+    $('btn-guide').setAttribute('aria-pressed', String(visible));
+  }
+
+  function nextGuide() {
+    dealCards(state.practice, 1);
+    const picture = state.practice.selectedWord;
+    $('trace-guide').innerHTML = picture.svg;
+    $('draw-artist-name').textContent = picture.word;
+    $('draw-artist-avatar').innerHTML = picture.svg;
+    setGuideVisible(true);
+  }
+
+  function startPractice() {
+    window.SoundFX.select();
+    state.practice = { usedWordIds: new Set(), choices: [] };
+    $('screen-draw').classList.add('practice');
+    $('paused-banner').classList.remove('visible');
+    $('peek-overlay').classList.remove('visible');
+    nextGuide();
+    setActiveScreen('draw');
   }
 
   function startMatch() {
+    if (emptyTeam()) return;
     window.SoundFX.select();
     clearConfetti();
     const players = activePlayers();
@@ -4854,8 +5281,7 @@ button:disabled {
     const m = state.match;
     const artist = currentArtist();
     setArtistTheme(artist);
-    m.choices = pickTwoWords();
-    m.selectedWord = m.choices[0];
+    dealCards(m, 2);
 
     $('peek-mini-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
     $('peek-heading').textContent = `${artist.name}, pick a picture to draw!`;
@@ -4871,6 +5297,7 @@ button:disabled {
       const card = document.createElement('button');
       card.type = 'button';
       const isSel = m.selectedWord && m.selectedWord.id === wordObj.id;
+      card.setAttribute('aria-pressed', String(isSel));
       card.className = 'word-choice-card' + (isSel ? ' selected' : '') + (animateFlip ? ' flip-in' : '');
       if (animateFlip) {
         card.style.animationDelay = `${idx * 70}ms`;
@@ -4897,6 +5324,8 @@ button:disabled {
     if (!m.selectedWord) m.selectedWord = m.choices[0];
     setArtistTheme(artist);
 
+    $('screen-draw').classList.remove('practice');
+    setGuideVisible(false);
     $('draw-artist-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
     $('draw-artist-name').textContent = artist.name;
     $('peek-overlay-art').innerHTML = m.selectedWord.svg;
@@ -4905,6 +5334,7 @@ button:disabled {
     $('paused-banner').classList.remove('visible');
 
     state.timerPaused = false;
+    state.remainingMs = m.timerSeconds * 1000;
     state.secondsLeft = m.timerSeconds;
     updateTimerUI();
     setActiveScreen('draw');
@@ -4913,34 +5343,65 @@ button:disabled {
 
   // ==================== TIMER ====================
   function startTimer() {
-    stopTimer();
-    if (state.match.timerSeconds === 0) return;
-    state.timerHandle = setInterval(() => {
-      if (state.timerPaused || state.screen !== 'draw') return;
-      state.secondsLeft = Math.max(0, state.secondsLeft - 1);
-      updateTimerUI();
-      if (state.secondsLeft <= 10 && state.secondsLeft > 0) {
-        window.SoundFX.urgentTick();
-      } else if (state.secondsLeft <= 0) {
-        stopTimer();
+    if (state.timerHandle !== null || state.timerPaused || !state.match ||
+        !state.match.timerSeconds || state.screen !== 'draw' ||
+        document.querySelector('.modal-backdrop.open')) return;
+    state.deadline = performance.now() + state.remainingMs;
+    function tick() {
+      state.remainingMs = Math.max(0, state.deadline - performance.now());
+      const seconds = Math.ceil(state.remainingMs / 1000);
+      if (seconds !== state.secondsLeft) {
+        state.secondsLeft = seconds;
+        updateTimerUI();
+        if (seconds > 0 && seconds <= 10) window.SoundFX.urgentTick();
+      }
+      if (!seconds) {
+        state.timerHandle = null;
         window.SoundFX.timeUp();
         openGuesserModal('timeup');
+        return;
       }
-    }, 1000);
+      state.timerHandle = setTimeout(tick, state.remainingMs - (seconds - 1) * 1000);
+    }
+    tick();
   }
 
   function stopTimer() {
-    if (state.timerHandle) {
-      clearInterval(state.timerHandle);
+    if (state.timerHandle !== null) {
+      clearTimeout(state.timerHandle);
       state.timerHandle = null;
+      state.remainingMs = Math.max(0, state.deadline - performance.now());
     }
   }
+
+  function interruptDrawing() {
+    $('peek-overlay').classList.remove('visible');
+    state.drawingCanvas.finishStroke();
+    stopTimer();
+  }
+
+  function setPaused(paused) {
+    state.timerPaused = paused;
+    $('paused-banner').classList.toggle('visible', paused);
+    if (paused) interruptDrawing();
+    else startTimer();
+    updateTimerUI();
+  }
+
+  // Android can suspend the WebView without delivering a pointer-up event.
+  window.pauseDoodleParty = function () {
+    if (state.screen !== 'draw') return;
+    interruptDrawing();
+    if (state.match?.timerSeconds && state.secondsLeft > 0) setPaused(true);
+  };
 
   function updateTimerUI() {
     const total = state.match ? state.match.timerSeconds : 0;
     const fill = $('timer-fill');
     const txt = $('timer-text');
     const pauseBtn = $('btn-pause-timer');
+    pauseBtn.title = state.timerPaused ? 'Resume Timer' : 'Pause Timer';
+    pauseBtn.setAttribute('aria-label', pauseBtn.title);
 
     if (total === 0) {
       fill.style.width = '100%';
@@ -4964,9 +5425,7 @@ button:disabled {
   function togglePauseTimer() {
     if (!state.match || state.match.timerSeconds === 0) return;
     window.SoundFX.pop();
-    state.timerPaused = !state.timerPaused;
-    $('paused-banner').classList.toggle('visible', state.timerPaused);
-    updateTimerUI();
+    setPaused(!state.timerPaused);
   }
 
   // ==================== TOOL DOCK & CRAYON TRAY SYNC ====================
@@ -4992,6 +5451,7 @@ button:disabled {
     $('tool-fill').classList.toggle('active', cs.tool === 'fill');
     $('tool-eraser').classList.toggle('active', cs.tool === 'eraser');
     $('tool-palm').classList.toggle('palm-on', cs.palmGuard);
+    $('tool-palm').setAttribute('aria-pressed', String(cs.palmGuard));
     $('tool-undo').disabled = !cs.canUndo;
     $('tool-redo').disabled = !cs.canRedo;
 
@@ -5006,8 +5466,7 @@ button:disabled {
   // ==================== GUESSER MODAL & SCORING ====================
   function openGuesserModal(reason) {
     state.guesserModalReason = reason;
-    state.timerPaused = true;
-    updateTimerUI();
+    interruptDrawing();
 
     const m = state.match;
     const artist = currentArtist();
@@ -5023,7 +5482,8 @@ button:disabled {
       $('guesser-modal-sub').textContent = 'Tap the team that guessed right!';
       $('btn-everyone-helped').textContent = 'Everyone Helped! (+1 Artist Team)';
     }
-    $('btn-guesser-secondary').textContent = isTimeUp ? 'Show Answer (0 pts)' : 'Keep Drawing';
+    $('btn-no-guess').textContent = isTimeUp ? 'Show Answer (0 stars)' : 'No Guess (0 stars)';
+    $('btn-guesser-secondary').hidden = isTimeUp;
 
     const grid = $('guesser-grid');
     grid.innerHTML = '';
@@ -5065,16 +5525,13 @@ button:disabled {
     $('modal-guesser').classList.add('open');
   }
 
-  function closeGuesserModal(resume) {
+  function closeGuesserModal() {
     $('modal-guesser').classList.remove('open');
-    if (resume && state.screen === 'draw') {
-      state.timerPaused = false;
-      $('paused-banner').classList.remove('visible');
-      updateTimerUI();
-    }
+    startTimer();
   }
 
   function finishTurn(outcome) {
+    if (state.screen !== 'draw' || !$('modal-guesser').classList.contains('open')) return;
     stopTimer();
     $('modal-guesser').classList.remove('open');
     const m = state.match;
@@ -5159,6 +5616,25 @@ button:disabled {
     setActiveScreen('summary');
   }
 
+  function standings(scores) {
+    const entries = Object.entries(scores).map(([id, score]) => ({ id: Number(id), score }));
+    entries.sort((a, b) => b.score - a.score);
+    entries.forEach((entry, i) => {
+      const previous = entries[i - 1];
+      entry.place = previous?.score === entry.score ? previous.place : i + 1;
+    });
+    return entries;
+  }
+
+  function podiumEntries(entries) {
+    const podium = entries.filter(e => e.place <= 3);
+    // Put a single winner at center when there are three podium columns.
+    if (podium.length === 3 && podium[1].place > 1) {
+      return [podium[1], podium[0], podium[2]];
+    }
+    return podium;
+  }
+
   function renderSummaryScoreboard() {
     const m = state.match;
     const list = $('summary-score-list');
@@ -5166,8 +5642,8 @@ button:disabled {
 
     if (m.mode === 'solo') {
       $('summary-score-heading').textContent = 'Star Scoreboard';
-      const sorted = m.players.slice().sort((a, b) => m.scores[b.id] - m.scores[a.id]);
-      sorted.forEach((p, idx) => {
+      standings(m.scores).forEach(({ id, place }, idx) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         const earned = m.lastEarnedPlayerIds.includes(p.id);
         const row = document.createElement('div');
@@ -5176,7 +5652,7 @@ button:disabled {
         row.style.setProperty('--p-soft', col.soft);
         row.style.setProperty('--i', String(idx));
         row.innerHTML = `
-          <span class="score-rank">#${idx + 1}</span>
+          <span class="score-rank">#${place}</span>
           <div class="score-avatar">${getAvatarById(p.avatarId).svg}</div>
           <span class="score-name">${escapeHtml(p.name)}</span>
           ${earned ? '<span class="plus-badge">+1</span>' : ''}
@@ -5186,13 +5662,8 @@ button:disabled {
       });
     } else {
       $('summary-score-heading').textContent = 'Team Scoreboard';
-      const teamCount = m.mode === 'teams3' ? 3 : 2;
-      const entries = [];
-      for (let t = 0; t < teamCount; t++) {
-        entries.push({ team: TEAMS[t], score: m.teamScores[t] || 0 });
-      }
-      entries.sort((a, b) => b.score - a.score);
-      entries.forEach((e, idx) => {
+      standings(m.teamScores).forEach(({ id, score, place }, idx) => {
+        const e = { team: TEAMS[id], score };
         const earned = m.lastEarnedTeamIds.includes(e.team.id);
         const members = m.players.filter((p) => p.team === e.team.id).map((p) => p.name).join(', ');
         const row = document.createElement('div');
@@ -5201,7 +5672,7 @@ button:disabled {
         row.style.setProperty('--p-soft', e.team.soft);
         row.style.setProperty('--i', String(idx));
         row.innerHTML = `
-          <span class="score-rank">#${idx + 1}</span>
+          <span class="score-rank">#${place}</span>
           <div style="flex:1;min-width:0;">
             <div class="score-name">${escapeHtml(e.team.name)}</div>
             <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700;">${escapeHtml(members)}</div>
@@ -5237,9 +5708,8 @@ button:disabled {
     ribbonsWrap.innerHTML = '';
 
     if (m.mode === 'solo') {
-      const sorted = m.players.slice().sort((a, b) => (m.scores[b.id] - m.scores[a.id]) || (a.id - b.id));
-      const topScore = m.scores[sorted[0].id];
-      const winners = sorted.filter((p) => m.scores[p.id] === topScore);
+      const sorted = standings(m.scores);
+      const winners = sorted.filter(e => e.place === 1).map(e => m.players[e.id]);
       $('podium-title').textContent = winners.length > 3
         ? `Super Tie! ${winners.length} Champions!`
         : winners.length > 1
@@ -5249,13 +5719,8 @@ button:disabled {
         ? `Tied winners: ${winners.map((w) => w.name).join(', ')}!`
         : `${m.players.length} players finished ${m.rounds} round${m.rounds > 1 ? 's' : ''} of Doodle Party!`;
 
-      const slots = [
-        { p: sorted[1], place: 2 },
-        { p: sorted[0], place: 1 },
-        { p: sorted[2], place: 3 }
-      ].filter((s) => s.p);
-
-      slots.forEach(({ p, place }, i) => {
+      podiumEntries(sorted).forEach(({ id, place }, i) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         const div = document.createElement('div');
         div.className = 'podium-col';
@@ -5277,10 +5742,11 @@ button:disabled {
       const topGuesser = m.players.slice().sort((a, b) => m.guessPts[b.id] - m.guessPts[a.id])[0];
       const topArtist = m.players.slice().sort((a, b) => m.artistPts[b.id] - m.artistPts[a.id])[0];
 
-      sorted.forEach((p, idx) => {
+      sorted.forEach(({ id, place }, idx) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         let ribbon = RIBBONS[idx % RIBBONS.length];
-        if (idx === 0) ribbon = 'Grand Champion';
+        if (place === 1) ribbon = 'Grand Champion';
         else if (topGuesser && p.id === topGuesser.id && m.guessPts[p.id] > 0) ribbon = 'Speedy Guesser';
         else if (topArtist && p.id === topArtist.id && m.artistPts[p.id] > 0) ribbon = 'Super Artist';
 
@@ -5301,29 +5767,24 @@ button:disabled {
         ribbonsWrap.appendChild(card);
       });
     } else {
-      const teamCount = m.mode === 'teams3' ? 3 : 2;
-      const teamList = [];
-      for (let t = 0; t < teamCount; t++) {
-        teamList.push({ team: TEAMS[t], score: m.teamScores[t] || 0 });
-      }
-      teamList.sort((a, b) => b.score - a.score);
-      $('podium-title').textContent = `Yay ${teamList[0].team.name}!`;
+      const teamList = standings(m.teamScores);
+      const winners = teamList.filter(e => e.place === 1).map(e => TEAMS[e.id].name);
+      $('podium-title').textContent = winners.length > 1
+        ? `It's a Tie! ${winners.join(' & ')}!`
+        : `Yay ${winners[0]}!`;
       $('podium-subtitle').textContent = 'Every artist drew amazing pictures!';
 
-      const slots = teamCount === 3
-        ? [{ e: teamList[1], place: 2 }, { e: teamList[0], place: 1 }, { e: teamList[2], place: 3 }]
-        : [{ e: teamList[0], place: 1 }, { e: teamList[1], place: 2 }];
-
-      slots.forEach(({ e, place }, i) => {
+      podiumEntries(teamList).forEach(({ id, place, score }, i) => {
+        const team = TEAMS[id];
         const div = document.createElement('div');
         div.className = 'podium-col';
         div.style.setProperty('--i', String(i));
         div.innerHTML = `
           ${place === 1 ? ICONS.crown : '<div style="height:24px;"></div>'}
-          <div class="podium-name">${escapeHtml(e.team.name)}</div>
-          <div class="podium-block place-${place}" style="background:${e.team.color};">
+          <div class="podium-name">${escapeHtml(team.name)}</div>
+          <div class="podium-block place-${place}" style="background:${team.color};">
             <span style="font-size:1.35rem;">#${place}</span>
-            <span>${e.score} &#9733;</span>
+            <span>${score} &#9733;</span>
           </div>
         `;
         stage.appendChild(div);
@@ -5341,13 +5802,15 @@ button:disabled {
           <div class="ribbon-avatar">${getAvatarById(p.avatarId).svg}</div>
           <div class="ribbon-info">
             <div class="ribbon-name">${escapeHtml(p.name)}</div>
-            <div class="ribbon-title">${escapeHtml(TEAMS[p.team].name)} \u2022 ${RIBBONS[idx % RIBBONS.length]}</div>
+            <div class="ribbon-title">${escapeHtml(TEAMS[p.team].name)} \u2022 ${m.teamScores[p.team] === teamList[0].score ? 'Champion' : 'Super Artist'}</div>
           </div>
         `;
         ribbonsWrap.appendChild(card);
       });
     }
 
+    stage.classList.toggle('crowded', stage.childElementCount > 3);
+    stage.classList.toggle('teams', m.mode !== 'solo');
     setActiveScreen('podium');
   }
 
@@ -5479,10 +5942,10 @@ button:disabled {
 
   function requestExitToSetup() {
     window.SoundFX.pop();
-    if (state.screen === 'draw') {
-      state.timerPaused = true;
-      updateTimerUI();
-    }
+    if (state.screen === 'draw') interruptDrawing();
+    $('exit-message').textContent = state.practice
+      ? 'Leaving Free Draw will clear your picture.'
+      : 'The current game scores will be cleared.';
     $('modal-confirm-exit').classList.add('open');
   }
 
@@ -5497,16 +5960,12 @@ button:disabled {
     }
     if ($('modal-confirm-exit').classList.contains('open')) {
       $('modal-confirm-exit').classList.remove('open');
-      if (state.screen === 'draw') {
-        state.timerPaused = false;
-        $('paused-banner').classList.remove('visible');
-        updateTimerUI();
-      }
+      startTimer();
       return true;
     }
     if ($('modal-guesser').classList.contains('open')) {
       if (state.guesserModalReason === 'guessed') {
-        closeGuesserModal(true);
+        closeGuesserModal();
       }
       return true;
     }
@@ -5527,17 +5986,29 @@ button:disabled {
 
   // ==================== BIND EVENTS ====================
   function bindEvents() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) window.pauseDoodleParty();
+    });
+    window.addEventListener('blur', window.pauseDoodleParty);
     $('btn-mute').addEventListener('click', () => {
       window.SoundFX.toggleMute();
       updateMuteIcon();
     });
 
+    $('btn-free-draw').addEventListener('click', startPractice);
+    $('btn-guide').addEventListener('click', () => {
+      window.SoundFX.pop();
+      setGuideVisible($('trace-guide').hidden);
+    });
+    $('btn-new-guide').addEventListener('click', () => {
+      window.SoundFX.pop();
+      nextGuide();
+    });
     $('btn-start-game').addEventListener('click', startMatch);
     $('btn-pass-ready').addEventListener('click', showPeekScreen);
     $('btn-new-cards').addEventListener('click', () => {
       window.SoundFX.pop();
-      state.match.choices = pickTwoWords();
-      state.match.selectedWord = state.match.choices[0];
+      dealCards(state.match, 2);
       renderWordChoices(true);
     });
     $('btn-start-draw').addEventListener('click', startDrawingTurn);
@@ -5549,11 +6020,7 @@ button:disabled {
     $('btn-exit-cancel').addEventListener('click', () => {
       window.SoundFX.pop();
       $('modal-confirm-exit').classList.remove('open');
-      if (state.screen === 'draw') {
-        state.timerPaused = false;
-        $('paused-banner').classList.remove('visible');
-        updateTimerUI();
-      }
+      startTimer();
     });
     $('btn-exit-confirm').addEventListener('click', () => {
       window.SoundFX.pop();
@@ -5572,13 +6039,14 @@ button:disabled {
     const peekOverlay = $('peek-overlay');
     const showPeek = (ev) => {
       ev.preventDefault();
-      peekOverlay.classList.add('visible');
+      if (!state.timerPaused && state.match) peekOverlay.classList.add('visible');
     };
     const hidePeek = () => peekOverlay.classList.remove('visible');
     holdBtn.addEventListener('pointerdown', showPeek);
     holdBtn.addEventListener('pointerup', hidePeek);
     holdBtn.addEventListener('pointerleave', hidePeek);
     holdBtn.addEventListener('pointercancel', hidePeek);
+    holdBtn.addEventListener('lostpointercapture', hidePeek);
 
     // Guessed It!
     $('btn-guessed-it').addEventListener('click', () => {
@@ -5586,13 +6054,10 @@ button:disabled {
       openGuesserModal('guessed');
     });
     $('btn-everyone-helped').addEventListener('click', () => finishTurn({ type: 'everyone' }));
+    $('btn-no-guess').addEventListener('click', () => finishTurn({ type: 'none' }));
     $('btn-guesser-secondary').addEventListener('click', () => {
       window.SoundFX.pop();
-      if (state.guesserModalReason === 'timeup') {
-        finishTurn({ type: 'none' });
-      } else {
-        closeGuesserModal(true);
-      }
+      closeGuesserModal();
     });
 
     // Studio Tool Dock

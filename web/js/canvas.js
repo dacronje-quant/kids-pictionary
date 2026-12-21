@@ -67,6 +67,8 @@
       this.undoStack = [];
       this.redoStack = [];
       this.maxUndo = 30;
+      this.historyBudget = 64 * 1024 * 1024;
+      this.previousPixels = null;
       this.pendingTempErase = false;
 
       this.bindEvents();
@@ -90,6 +92,7 @@
       window.addEventListener('pointermove', this.handlePointerMove);
       window.addEventListener('pointerup', this.handlePointerUp);
       window.addEventListener('pointercancel', this.handlePointerUp);
+      this.canvas.addEventListener('lostpointercapture', this.handlePointerUp);
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
       if (window.ResizeObserver) {
@@ -102,14 +105,16 @@
     resize(preserveContent = true) {
       const parent = this.canvas.parentElement;
       if (!parent) return;
-      const rect = parent.getBoundingClientRect();
-      const w = Math.floor(rect.width);
-      const h = Math.floor(rect.height);
+      // Layout size is independent of the screen transition's CSS transform.
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
       if (w < 20 || h < 20) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (w === this.cssWidth && h === this.cssHeight && dpr === this.dpr) return;
 
+      this.finishStroke();
+      this.previousPixels = null;
       let snapshot = null;
       if (preserveContent && this.canvas.width > 0 && this.canvas.height > 0 && this.cssWidth > 0) {
         snapshot = document.createElement('canvas');
@@ -139,8 +144,12 @@
     }
 
     resetBlank() {
-      this.drawing = false;
-      this.activePointerId = null;
+      this.finishStroke();
+      this.previousPixels = null;
+      this.tool = 'brush';
+      this.color = '#1E2433';
+      this.brushSizeKey = 'medium';
+      this.palmGuard = false;
       this.undoStack = [];
       this.redoStack = [];
       this.strokeCount = 0;
@@ -156,11 +165,13 @@
     }
 
     setTool(tool) {
+      this.finishStroke();
       this.tool = tool;
       this.emitState();
     }
 
     setColor(hex) {
+      this.finishStroke();
       this.color = hex;
       if (this.tool === 'eraser' || this.tool === 'rainbow') {
         this.tool = 'brush';
@@ -169,6 +180,7 @@
     }
 
     setBrushSize(key) {
+      this.finishStroke();
       if (BRUSH_SIZES[key]) {
         this.brushSizeKey = key;
         if (this.tool === 'fill') this.tool = 'brush';
@@ -183,89 +195,96 @@
     }
 
     togglePalmGuard() {
+      this.finishStroke();
       this.palmGuard = !this.palmGuard;
       this.emitState();
       return this.palmGuard;
     }
 
-    captureSnapshot() {
-      if (this.canvas.width <= 0 || this.canvas.height <= 0) return null;
-      try {
-        return this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
-      } catch (e) {
-        return null;
+    beginChange() {
+      if (!this.previousPixels) {
+        this.previousPixels = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
       }
     }
 
-    restoreSnapshot(snap) {
-      if (!snap) return;
-      if (snap.width === this.canvas.width && snap.height === this.canvas.height) {
-        this.ctx.putImageData(snap, 0, 0);
-      } else {
-        const tmp = document.createElement('canvas');
-        tmp.width = snap.width;
-        tmp.height = snap.height;
-        tmp.getContext('2d').putImageData(snap, 0, 0);
-        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        this.ctx.drawImage(tmp, 0, 0, this.cssWidth, this.cssHeight);
+    commitChange() {
+      // Only retain the affected rectangle. Thirty full Tab S9 frames cost over 300 MiB.
+      const { width, height } = this.canvas;
+      const before = this.previousPixels;
+      const after = this.ctx.getImageData(0, 0, width, height);
+      this.previousPixels = after;
+      const oldPixels = new Uint32Array(before.data.buffer);
+      const newPixels = new Uint32Array(after.data.buffer);
+      let left = width, top = height, right = -1, bottom = -1;
+      for (let y = 0; y < height; y++) {
+        const row = y * width;
+        let x = 0;
+        while (x < width && oldPixels[row + x] === newPixels[row + x]) x++;
+        if (x === width) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        bottom = y;
+        x = width - 1;
+        while (x > right && oldPixels[row + x] === newPixels[row + x]) x--;
+        right = Math.max(right, x);
       }
-    }
+      if (right < 0) return; // An unchanged fill or clear must not discard redo.
 
-    pushUndo() {
-      const snap = this.captureSnapshot();
-      if (!snap) return;
-      this.undoStack.push(snap);
-      if (this.undoStack.length > this.maxUndo) {
-        this.undoStack.shift();
+      const w = right - left + 1, h = bottom - top + 1;
+      let pixels = before;
+      if (w !== width || h !== height) {
+        pixels = this.ctx.createImageData(w, h);
+        const patch = new Uint32Array(pixels.data.buffer);
+        for (let y = 0; y < h; y++) {
+          const i = (top + y) * width + left;
+          patch.set(oldPixels.subarray(i, i + w), y * w);
+        }
       }
       this.redoStack = [];
+      this.undoStack.push({ left, top, pixels });
+      let bytes = this.undoStack.reduce((sum, entry) => sum + entry.pixels.data.byteLength, 0);
+      while (this.undoStack.length > 1 &&
+             (bytes > this.historyBudget || this.undoStack.length > this.maxUndo)) {
+        bytes -= this.undoStack.shift().pixels.data.byteLength;
+      }
       this.emitState();
+    }
+
+    swapChange(source, target) {
+      if (!source.length) return false;
+      const { left, top, pixels } = source.pop();
+      const current = this.ctx.getImageData(left, top, pixels.width, pixels.height);
+      target.push({ left, top, pixels: current });
+      this.ctx.putImageData(pixels, left, top);
+      this.previousPixels = null;
+      this.emitState();
+      return true;
     }
 
     undo() {
-      if (this.undoStack.length === 0) return false;
-      const current = this.captureSnapshot();
-      if (current) {
-        this.redoStack.push(current);
-        if (this.redoStack.length > this.maxUndo) {
-          this.redoStack.shift();
-        }
-      }
-      const snap = this.undoStack.pop();
-      this.restoreSnapshot(snap);
-      this.emitState();
-      return true;
+      this.finishStroke();
+      return this.swapChange(this.undoStack, this.redoStack);
     }
 
     redo() {
-      if (this.redoStack.length === 0) return false;
-      const current = this.captureSnapshot();
-      if (current) {
-        this.undoStack.push(current);
-        if (this.undoStack.length > this.maxUndo) {
-          this.undoStack.shift();
-        }
-      }
-      const snap = this.redoStack.pop();
-      this.restoreSnapshot(snap);
-      this.emitState();
-      return true;
+      this.finishStroke();
+      return this.swapChange(this.redoStack, this.undoStack);
     }
 
     clear() {
-      this.pushUndo();
-      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.finishStroke();
+      this.beginChange();
       this.ctx.fillStyle = '#FFFFFF';
       this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
       this.strokeCount = 0;
-      this.emitState();
+      this.commitChange();
     }
 
     getCanvasPoint(ev) {
       const rect = this.canvas.getBoundingClientRect();
       return {
-        x: ev.clientX - rect.left,
-        y: ev.clientY - rect.top,
+        x: (ev.clientX - rect.left) * this.cssWidth / rect.width,
+        y: (ev.clientY - rect.top) * this.cssHeight / rect.height,
         pressure: typeof ev.pressure === 'number' ? ev.pressure : 0.5,
         pointerType: ev.pointerType || 'mouse',
         time: ev.timeStamp || performance.now()
@@ -290,10 +309,11 @@
     }
 
     isPenSideOrEraser(ev) {
-      return ev.pointerType === 'pen' && (ev.buttons === 32 || ev.buttons === 2 || ev.button === 5 || ev.button === 2);
+      return ev.pointerType === 'pen' && ((ev.buttons & 34) !== 0 || ev.button === 5 || ev.button === 2);
     }
 
     onPointerDown(ev) {
+      if (this.drawing) return;
       if (this.palmGuard && ev.pointerType === 'touch') return;
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
 
@@ -304,13 +324,13 @@
       const effectiveTool = this.pendingTempErase ? 'eraser' : this.tool;
       const pt = this.getCanvasPoint(ev);
 
-      this.pushUndo();
+      this.beginChange();
 
       if (effectiveTool === 'fill') {
-        this.floodFill(Math.round(pt.x * this.dpr), Math.round(pt.y * this.dpr), this.color);
+        this.floodFill(Math.floor(pt.x * this.dpr), Math.floor(pt.y * this.dpr), this.color);
         this.onFillRipple(pt.x, pt.y, this.color);
         this.strokeCount += 1;
-        this.emitState();
+        this.commitChange();
         return;
       }
 
@@ -337,7 +357,6 @@
 
       this.drawDot(pt, effectiveTool);
       this.strokeCount += 1;
-      this.emitState();
     }
 
     onPointerMove(ev) {
@@ -368,6 +387,24 @@
 
     onPointerUp(ev) {
       if (!this.drawing || ev.pointerId !== this.activePointerId) return;
+      this.finishStroke(ev.type === 'pointerup' ? this.getCanvasPoint(ev) : null);
+    }
+
+    finishStroke(end = null) {
+      if (!this.drawing) return;
+      const pointerId = this.activePointerId;
+      const tool = this.pendingTempErase ? 'eraser' : this.tool;
+      if (tool === 'glow' && this.strokeBaseCanvas) {
+        const last = this.strokePoints[this.strokePoints.length - 1];
+        if (end && Math.hypot(end.x - last.x, end.y - last.y) > 0.7) {
+          this.strokePoints.push(end);
+          this.renderSeamlessGlowStroke();
+        }
+      } else {
+        // Quadratic smoothing lags by half a segment. Finish at the actual pen tip.
+        if (end) this.drawSegment(end, tool);
+        this.drawSegment(this.lastPoint, tool, true);
+      }
       this.drawing = false;
       this.activePointerId = null;
       this.lastPoint = null;
@@ -376,8 +413,9 @@
       this.strokeBaseCanvas = null;
       this.pendingTempErase = false;
       try {
-        this.canvas.releasePointerCapture(ev.pointerId);
+        this.canvas.releasePointerCapture(pointerId);
       } catch (e) {}
+      this.commitChange();
     }
 
     renderSeamlessGlowStroke() {
@@ -466,7 +504,7 @@
       ctx.restore();
     }
 
-    drawSegment(pt, effectiveTool) {
+    drawSegment(pt, effectiveTool, finish = false) {
       const ctx = this.ctx;
       const prev = this.lastPoint;
       const midPrev = this.lastMid;
@@ -479,7 +517,7 @@
       const dx = pt.x - prev.x;
       const dy = pt.y - prev.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 0.7) return;
+      if (finish ? Math.hypot(prev.x - midPrev.x, prev.y - midPrev.y) < 0.1 : dist < 0.7) return;
 
       const dt = Math.max(1, pt.time - prev.time);
       const mid = { x: (prev.x + pt.x) / 2, y: (prev.y + pt.y) / 2 };

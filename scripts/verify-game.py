@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Automated E2E & visual verification for modernized Doodle Party (v1.1.0)."""
+"""Automated E2E & visual verification for Doodle Party."""
 import hashlib
 import math
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -30,20 +31,170 @@ def draw_stroke(page, points, steps=5):
     page.mouse.up()
 
 
+def check_gameplay(page):
+    page.set_viewport_size({"width": 960, "height": 540})
+    page.add_style_tag(content="*, *::before, *::after { animation: none !important; transition: none !important; }")
+    page.clock.install()
+    page.set_default_timeout(5000)
+
+    def click(selector):
+        page.locator(selector).click()
+
+    def back():
+        assert page.evaluate("window.handleAndroidBack()")
+
+    def drawing_turn():
+        click("#btn-pass-ready")
+        click("#btn-start-draw")
+        assert not page.is_visible("#trace-guide")
+
+    # Practice can use every picture in the selected pack without repeating.
+    words = page.evaluate("WORDS.map(({id,word,category}) => ({id,word,category}))")
+    assert len({w["id"] for w in words}) == len(words) == 84
+    ocean = {w["word"] for w in words if w["category"] == "ocean"}
+    assert len(ocean) == 12
+    page.select_option("#pack-select", "ocean")
+    click("#btn-free-draw")
+    assert not page.is_visible("#timer-text") and not page.is_visible("#btn-guessed-it")
+    assert page.is_visible("#trace-guide svg")
+    page.screenshot(path=str(OUT_DIR / "10_free_draw.png"))
+    box = page.locator("#draw-canvas").bounding_box()
+    x, y = box["x"] + 40, box["y"] + 45
+    blank = canvas_hash(page)
+    draw_stroke(page, [(x, y), (x + 200, y)], steps=1)
+    # A one-event stroke used to stop at the midpoint.
+    assert page.evaluate("""() => {
+        const c = document.querySelector('#draw-canvas');
+        const d = c.width / c.clientWidth;
+        return c.getContext('2d').getImageData(239*d,45*d,1,1).data[0] < 100;
+    }""")
+    ink = canvas_hash(page)
+    click("#btn-guide")
+    assert not page.is_visible("#trace-guide") and canvas_hash(page) == ink
+    seen = {page.inner_text("#draw-artist-name")}
+    for _ in range(11):
+        click("#btn-new-guide")
+        seen.add(page.inner_text("#draw-artist-name"))
+    assert seen == ocean and canvas_hash(page) == ink
+    click("#tool-clear")
+    assert canvas_hash(page) == blank
+    click("#tool-undo")
+    assert canvas_hash(page) == ink
+    click("#tool-undo")
+    click("#tool-clear")  # Empty paper, must not drop redo
+    click("#tool-redo")
+    assert canvas_hash(page) == ink
+    click("#tool-palm")
+    page.evaluate("""() => {
+        const c = document.querySelector('#draw-canvas');
+        const r = c.getBoundingClientRect();
+        const input = (type,id,kind,x,y) => c.dispatchEvent(new PointerEvent(type, {
+            pointerId:id, pointerType:kind, bubbles:true, buttons:1,
+            clientX:r.x+x, clientY:r.y+y, pressure:0.8
+        }));
+        input('pointerdown', 1, 'pen', 50, 90);
+        input('pointerdown', 2, 'touch', 50, 180);
+        input('pointerup', 1, 'pen', 160, 90);
+        input('pointerup', 2, 'touch', 140, 180);
+    }""")
+    assert canvas_hash(page) != ink
+    click("#tool-undo")
+    assert canvas_hash(page) == ink
+    back()
+    assert "Free Draw" in page.inner_text("#exit-message")
+    click("#btn-exit-confirm")
+    print("OK tracing, 12 unique sea guides, stroke endpoints, simulated pen, undo and redo")
+
+    # Empty teams cannot start. Three teams can share first place.
+    click("#mode-teams3")
+    for idx in (0, 3):
+        page.locator(".team-badge-btn").nth(idx).click()
+    assert page.is_disabled("#btn-start-game") and "Team Sun" in page.inner_text("#mode-hint")
+    click("#mode-teams2")
+    click("#mode-teams3")
+    click("[data-timer='0']")
+    click("#btn-start-game")
+    seen.clear()
+    for i in range(6):
+        click("#btn-pass-ready")
+        seen.update(page.locator(".word-choice-label").all_text_contents())
+        click("#btn-start-draw")
+        assert not page.is_visible("#trace-guide") and page.is_disabled("#btn-pause-timer")
+        assert page.get_attribute("#tool-palm", "aria-pressed") == "false"
+        click("#btn-guessed-it")
+        if i < 3:
+            page.locator(".guesser-btn").nth(i).click()
+        else:
+            click("#btn-no-guess")
+            assert page.locator(".plus-badge").count() == 0
+        if i == 5:
+            assert page.locator(".score-rank").all_text_contents() == ["#1"] * 3
+            assert page.locator("#summary-score-list .star-count").all_text_contents() == ["1"] * 3
+        click("#btn-next-turn")
+    assert seen == ocean and page.locator(".podium-crown").count() == 3
+    assert "Tie" in page.inner_text("#podium-title")
+    page.screenshot(path=str(OUT_DIR / "11_team_tie.png"))
+    click("#btn-change-players")
+    print("OK no repeated party clues, team validation, Chill turns and three-way tie")
+
+    # Compact landscape, timer suspension and timeout. Use clock jumps to simulate a busy WebView.
+    page.set_viewport_size({"width": 740, "height": 360})
+    click(".count-pill[data-count='2']")
+    click("[data-timer='60']")
+    click("#btn-start-game")
+    drawing_turn()
+    assert page.evaluate("""() => [...document.querySelectorAll('.tool-btn')].every(b => {
+        const r = b.getBoundingClientRect();
+        return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button') === b;
+    })""")
+    page.clock.fast_forward(5000)
+    assert 54 <= int(page.inner_text("#timer-text")) <= 55
+    page.dispatch_event("#btn-hold-peek", "pointerdown")
+    assert page.is_visible("#peek-overlay")
+    page.evaluate("window.pauseDoodleParty()")
+    assert not page.is_visible("#peek-overlay")
+    paused = page.inner_text("#timer-text")
+    back()
+    back()
+    click("#btn-guessed-it")
+    click("#btn-guesser-secondary")
+    page.clock.fast_forward(70000)
+    assert page.is_visible("#paused-banner") and page.inner_text("#timer-text") == paused
+    click("#btn-resume-timer")
+    page.clock.fast_forward(60000)
+    assert "Time's Up" in page.inner_text("#guesser-modal-title")
+    assert not page.is_visible("#btn-guesser-secondary")
+    back()
+    click("#btn-no-guess")
+    assert page.locator(".score-rank").all_text_contents() == ["#1", "#1"]
+    click("#btn-next-turn")
+    drawing_turn()
+    click("#btn-guessed-it")
+    click("#guesser-grid .guesser-btn")
+    click("#btn-next-turn")
+    assert page.locator(".podium-crown").count() == 2
+    assert page.locator(".ribbon-title").all_text_contents() == ["Grand Champion"] * 2
+    page.screenshot(path=str(OUT_DIR / "12_compact_podium.png"))
+    print("OK 740x360 controls, background and modal pause, timeout and tied players")
+
+
 def main():
     assert HTML_FILE.exists(), f"Missing bundle: {HTML_FILE}"
-    url = HTML_FILE.as_uri()
+    url = "http://localhost/"
     console_errors = []
     page_errors = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_PATH"))
         context = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2)
         page = context.new_page()
 
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
 
+        # Serve only the bundle, without a local server or network requests.
+        page.route("**/*", lambda route: route.fulfill(path=HTML_FILE, content_type="text/html")
+                   if route.request.url == url else route.abort())
         page.goto(url, wait_until="load")
         page.evaluate("() => document.fonts.ready")
         page.wait_for_timeout(450)
@@ -242,11 +393,12 @@ def main():
         page.screenshot(path=str(OUT_DIR / "09_narrow_setup.png"))
         print("OK 09_narrow_setup.png")
 
+        check_gameplay(page)
         browser.close()
 
     assert not console_errors, f"Console errors: {console_errors}"
     assert not page_errors, f"Page errors: {page_errors}"
-    print("ALL MODERNIZATION CHECKS PASSED (0 console/page errors)")
+    print("ALL GAME CHECKS PASSED (0 console/page errors)")
 
 
 if __name__ == "__main__":

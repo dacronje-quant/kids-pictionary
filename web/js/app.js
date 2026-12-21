@@ -18,6 +18,16 @@
     crown: `<svg viewBox="0 0 48 32" class="podium-crown" xmlns="http://www.w3.org/2000/svg"><polygon points="4,28 8,8 17,18 24,4 31,18 40,8 44,28" fill="#FACC15" stroke="#B45309" stroke-width="2.8" stroke-linejoin="round"/><rect x="4" y="25" width="40" height="5" rx="2.5" fill="#F59E0B" stroke="#B45309" stroke-width="2"/></svg>`
   };
 
+  // Small pen doodles in the corners of the six player cards.
+  const DOODLES = [
+    'M8 33 Q40 1 48 26 T79 24 M91 11 L94 20 104 23 94 27 90 37 87 27 77 23 87 20Z',
+    'M4 37 Q40 47 39 28 C38 15 17 25 31 34 Q40 41 60 22 M57 16 102 4 74 39 70 24Z M70 24 102 4',
+    'M5 36 Q24 12 37 31 T67 25 M74 32 C47 12 74 2 79 18 C94 0 109 17 74 32Z',
+    'M8 35 Q10 6 43 13 T56 28 Q38 18 71 18 M90 2 74 22 85 22 79 39 101 15 88 15Z',
+    'M9 30 Q25 12 38 28 Q49 39 64 25 M83 16 C66 1 60 25 76 23 C58 42 90 42 85 27 C105 40 108 15 91 19 C103 2 79 1 83 16Z',
+    'M8 29 C19 7 49 40 58 19 M66 29 Q80 1 101 23 M69 34 Q80 11 100 28 M74 37 Q82 21 96 33'
+  ];
+
   const RIBBONS = [
     'Grand Champion',
     'Super Artist',
@@ -65,13 +75,13 @@
         mode: ['solo', 'teams2', 'teams3'].includes(parsed.mode) ? parsed.mode : 'solo',
         timerSeconds: [0, 60, 90, 120].includes(Number(parsed.timerSeconds)) ? Number(parsed.timerSeconds) : 90,
         rounds: [1, 2, 3].includes(Number(parsed.rounds)) ? Number(parsed.rounds) : 2,
-        pack: parsed.pack || 'all',
+        pack: window.WORD_CATEGORIES.some(c => c.id === parsed.pack) ? parsed.pack : 'all',
         players: parsed.players.slice(0, 6).map((p, i) => ({
           id: i,
           name: (typeof p.name === 'string' && p.name.trim()) ? p.name.trim().slice(0, 14) : window.AVATARS[i].defaultName,
           avatarId: getAvatarById(p.avatarId).id,
           colorId: getColorById(p.colorId).id,
-          team: Number(p.team) || 0
+          team: Number.isInteger(p.team) && p.team >= 0 && p.team < (parsed.mode === 'teams3' ? 3 : 2) ? p.team : 0
         }))
       };
     } catch (e) {
@@ -83,9 +93,12 @@
     config: loadConfig(),
     screen: 'setup',
     match: null,
+    practice: null,
     drawingCanvas: null,
     timerHandle: null,
     timerPaused: false,
+    remainingMs: 0,
+    deadline: 0,
     secondsLeft: 90,
     guesserModalReason: 'guessed',
     confettiParticles: [],
@@ -138,17 +151,15 @@
       el.classList.toggle('active', el.id === `screen-${name}`);
     });
     if (name === 'setup') {
+      state.match = null;
+      state.practice = null;
       resetAmbientOrbs();
       requestAnimationFrame(() => updateAllGliders());
     } else if (name === 'podium') {
       setAmbientOrbs('#FDE68A', '#DDD6FE', '#BAE6FD');
     } else if (name === 'draw') {
-      requestAnimationFrame(() => {
-        if (state.drawingCanvas) {
-          state.drawingCanvas.resize(false);
-          state.drawingCanvas.resetBlank();
-        }
-      });
+      state.drawingCanvas.resize(false);
+      state.drawingCanvas.resetBlank();
     }
   }
 
@@ -169,6 +180,7 @@
   }
 
   function updateMuteIcon() {
+    $('btn-mute').setAttribute('aria-pressed', String(window.SoundFX.muted));
     $('btn-mute').innerHTML = window.SoundFX.muted ? ICONS.soundOff : ICONS.soundOn;
   }
 
@@ -325,12 +337,15 @@
     });
 
     const modeHint = $('mode-hint');
-    if (state.config.mode === 'solo') {
-      modeHint.textContent = 'Tap an animal to switch \u2022 Tap the color dot to swap colors';
-    } else if (state.config.mode === 'teams2') {
-      modeHint.textContent = '2 Teams mode \u2022 Tap a team badge on any card to swap teams';
+    const missingTeam = emptyTeam();
+    $('btn-start-game').disabled = !!missingTeam;
+    modeHint.classList.toggle('warning', !!missingTeam);
+    if (missingTeam) {
+      modeHint.textContent = `Tap a team badge to add a player to ${missingTeam.name}.`;
+    } else if (state.config.mode === 'solo') {
+      modeHint.textContent = 'Tap an animal or color to change it. Tap a name to edit.';
     } else {
-      modeHint.textContent = '3 Teams (2v2v2) \u2022 Tap a team badge on any card to swap teams';
+      modeHint.textContent = 'Tap a team badge to change teams. Each team needs a player.';
     }
 
     document.querySelectorAll('#timer-pills .pill-btn').forEach((btn) => {
@@ -341,10 +356,14 @@
     });
     $('turns-summary').textContent = `${state.config.playerCount * state.config.rounds} turns`;
     $('pack-select').value = state.config.pack;
+    document.querySelectorAll('.segmented button').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+    });
 
     const grid = $('players-grid');
     grid.innerHTML = '';
     const count = state.config.playerCount;
+    grid.dataset.count = String(count);
     const isTeamMode = state.config.mode !== 'solo';
     const maxTeams = state.config.mode === 'teams3' ? 3 : 2;
 
@@ -435,6 +454,7 @@
         tBtn.className = 'team-badge-btn';
         tBtn.style.setProperty('--team-color', teamObj.color);
         tBtn.textContent = teamObj.name;
+        tBtn.setAttribute('aria-label', 'Player ' + (i + 1) + ', ' + teamObj.name + '. Tap to change team.');
         tBtn.addEventListener('click', () => {
           window.SoundFX.pop();
           p.team = (teamIdx + 1) % maxTeams;
@@ -448,6 +468,9 @@
       info.appendChild(input);
       info.appendChild(bottom);
 
+      card.innerHTML = `<svg class="card-doodle" viewBox="0 0 110 46" aria-hidden="true">
+        <path d="${DOODLES[i]}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
       card.appendChild(avatarBtn);
       card.appendChild(info);
       grid.appendChild(card);
@@ -465,28 +488,65 @@
     return byCat.length >= 2 ? byCat : window.WORDS.slice();
   }
 
-  function pickTwoWords() {
-    const pool = filteredWordPool();
-    let available = pool.filter((w) => !state.match.usedWordIds.has(w.id));
-    if (available.length < 2) {
-      state.match.usedWordIds.clear();
-      available = pool.slice();
-    }
-    const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
-    const easy = shuffle(available.filter((w) => w.difficulty === 'easy'));
-    const fun = shuffle(available.filter((w) => w.difficulty === 'fun'));
+  function emptyTeam() {
+    const { mode, players, playerCount } = state.config;
+    if (mode === 'solo') return null;
+    return TEAMS.slice(0, mode === 'teams3' ? 3 : 2)
+      .find(team => !players.slice(0, playerCount).some(p => p.team === team.id));
+  }
 
-    let picked = [];
-    if (easy.length > 0 && fun.length > 0) {
-      picked = [easy[0], fun[0]];
-    } else {
-      picked = shuffle(available).slice(0, 2);
+  // Finish each pack before recycling it, even when an odd card is left.
+  function dealCards(deck, count) {
+    const pool = filteredWordPool();
+    const picked = [];
+    for (let i = 0; i < count; i++) {
+      let available = pool.filter(w => !deck.usedWordIds.has(w.id));
+      if (!available.length) {
+        deck.usedWordIds.clear();
+        available = pool.filter(w => !picked.includes(w));
+      }
+      const fresh = available.filter(w => !deck.choices.includes(w));
+      if (fresh.length) available = fresh;
+      if (count === 2) {
+        const preferred = available.filter(w => i === 0
+          ? w.difficulty === 'easy' : w.difficulty !== picked[0].difficulty);
+        if (preferred.length) available = preferred;
+      }
+      const word = available[Math.floor(Math.random() * available.length)];
+      deck.usedWordIds.add(word.id);
+      picked.push(word);
     }
-    picked.forEach((w) => state.match.usedWordIds.add(w.id));
-    return picked;
+    deck.choices = picked;
+    deck.selectedWord = picked[0];
+  }
+
+  function setGuideVisible(visible) {
+    $('trace-guide').hidden = !visible;
+    $('btn-guide').textContent = visible ? 'Hide Guide' : 'Show Guide';
+    $('btn-guide').setAttribute('aria-pressed', String(visible));
+  }
+
+  function nextGuide() {
+    dealCards(state.practice, 1);
+    const picture = state.practice.selectedWord;
+    $('trace-guide').innerHTML = picture.svg;
+    $('draw-artist-name').textContent = picture.word;
+    $('draw-artist-avatar').innerHTML = picture.svg;
+    setGuideVisible(true);
+  }
+
+  function startPractice() {
+    window.SoundFX.select();
+    state.practice = { usedWordIds: new Set(), choices: [] };
+    $('screen-draw').classList.add('practice');
+    $('paused-banner').classList.remove('visible');
+    $('peek-overlay').classList.remove('visible');
+    nextGuide();
+    setActiveScreen('draw');
   }
 
   function startMatch() {
+    if (emptyTeam()) return;
     window.SoundFX.select();
     clearConfetti();
     const players = activePlayers();
@@ -554,8 +614,7 @@
     const m = state.match;
     const artist = currentArtist();
     setArtistTheme(artist);
-    m.choices = pickTwoWords();
-    m.selectedWord = m.choices[0];
+    dealCards(m, 2);
 
     $('peek-mini-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
     $('peek-heading').textContent = `${artist.name}, pick a picture to draw!`;
@@ -571,6 +630,7 @@
       const card = document.createElement('button');
       card.type = 'button';
       const isSel = m.selectedWord && m.selectedWord.id === wordObj.id;
+      card.setAttribute('aria-pressed', String(isSel));
       card.className = 'word-choice-card' + (isSel ? ' selected' : '') + (animateFlip ? ' flip-in' : '');
       if (animateFlip) {
         card.style.animationDelay = `${idx * 70}ms`;
@@ -597,6 +657,8 @@
     if (!m.selectedWord) m.selectedWord = m.choices[0];
     setArtistTheme(artist);
 
+    $('screen-draw').classList.remove('practice');
+    setGuideVisible(false);
     $('draw-artist-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
     $('draw-artist-name').textContent = artist.name;
     $('peek-overlay-art').innerHTML = m.selectedWord.svg;
@@ -605,6 +667,7 @@
     $('paused-banner').classList.remove('visible');
 
     state.timerPaused = false;
+    state.remainingMs = m.timerSeconds * 1000;
     state.secondsLeft = m.timerSeconds;
     updateTimerUI();
     setActiveScreen('draw');
@@ -613,34 +676,65 @@
 
   // ==================== TIMER ====================
   function startTimer() {
-    stopTimer();
-    if (state.match.timerSeconds === 0) return;
-    state.timerHandle = setInterval(() => {
-      if (state.timerPaused || state.screen !== 'draw') return;
-      state.secondsLeft = Math.max(0, state.secondsLeft - 1);
-      updateTimerUI();
-      if (state.secondsLeft <= 10 && state.secondsLeft > 0) {
-        window.SoundFX.urgentTick();
-      } else if (state.secondsLeft <= 0) {
-        stopTimer();
+    if (state.timerHandle !== null || state.timerPaused || !state.match ||
+        !state.match.timerSeconds || state.screen !== 'draw' ||
+        document.querySelector('.modal-backdrop.open')) return;
+    state.deadline = performance.now() + state.remainingMs;
+    function tick() {
+      state.remainingMs = Math.max(0, state.deadline - performance.now());
+      const seconds = Math.ceil(state.remainingMs / 1000);
+      if (seconds !== state.secondsLeft) {
+        state.secondsLeft = seconds;
+        updateTimerUI();
+        if (seconds > 0 && seconds <= 10) window.SoundFX.urgentTick();
+      }
+      if (!seconds) {
+        state.timerHandle = null;
         window.SoundFX.timeUp();
         openGuesserModal('timeup');
+        return;
       }
-    }, 1000);
+      state.timerHandle = setTimeout(tick, state.remainingMs - (seconds - 1) * 1000);
+    }
+    tick();
   }
 
   function stopTimer() {
-    if (state.timerHandle) {
-      clearInterval(state.timerHandle);
+    if (state.timerHandle !== null) {
+      clearTimeout(state.timerHandle);
       state.timerHandle = null;
+      state.remainingMs = Math.max(0, state.deadline - performance.now());
     }
   }
+
+  function interruptDrawing() {
+    $('peek-overlay').classList.remove('visible');
+    state.drawingCanvas.finishStroke();
+    stopTimer();
+  }
+
+  function setPaused(paused) {
+    state.timerPaused = paused;
+    $('paused-banner').classList.toggle('visible', paused);
+    if (paused) interruptDrawing();
+    else startTimer();
+    updateTimerUI();
+  }
+
+  // Android can suspend the WebView without delivering a pointer-up event.
+  window.pauseDoodleParty = function () {
+    if (state.screen !== 'draw') return;
+    interruptDrawing();
+    if (state.match?.timerSeconds && state.secondsLeft > 0) setPaused(true);
+  };
 
   function updateTimerUI() {
     const total = state.match ? state.match.timerSeconds : 0;
     const fill = $('timer-fill');
     const txt = $('timer-text');
     const pauseBtn = $('btn-pause-timer');
+    pauseBtn.title = state.timerPaused ? 'Resume Timer' : 'Pause Timer';
+    pauseBtn.setAttribute('aria-label', pauseBtn.title);
 
     if (total === 0) {
       fill.style.width = '100%';
@@ -664,9 +758,7 @@
   function togglePauseTimer() {
     if (!state.match || state.match.timerSeconds === 0) return;
     window.SoundFX.pop();
-    state.timerPaused = !state.timerPaused;
-    $('paused-banner').classList.toggle('visible', state.timerPaused);
-    updateTimerUI();
+    setPaused(!state.timerPaused);
   }
 
   // ==================== TOOL DOCK & CRAYON TRAY SYNC ====================
@@ -692,6 +784,7 @@
     $('tool-fill').classList.toggle('active', cs.tool === 'fill');
     $('tool-eraser').classList.toggle('active', cs.tool === 'eraser');
     $('tool-palm').classList.toggle('palm-on', cs.palmGuard);
+    $('tool-palm').setAttribute('aria-pressed', String(cs.palmGuard));
     $('tool-undo').disabled = !cs.canUndo;
     $('tool-redo').disabled = !cs.canRedo;
 
@@ -706,8 +799,7 @@
   // ==================== GUESSER MODAL & SCORING ====================
   function openGuesserModal(reason) {
     state.guesserModalReason = reason;
-    state.timerPaused = true;
-    updateTimerUI();
+    interruptDrawing();
 
     const m = state.match;
     const artist = currentArtist();
@@ -723,7 +815,8 @@
       $('guesser-modal-sub').textContent = 'Tap the team that guessed right!';
       $('btn-everyone-helped').textContent = 'Everyone Helped! (+1 Artist Team)';
     }
-    $('btn-guesser-secondary').textContent = isTimeUp ? 'Show Answer (0 pts)' : 'Keep Drawing';
+    $('btn-no-guess').textContent = isTimeUp ? 'Show Answer (0 stars)' : 'No Guess (0 stars)';
+    $('btn-guesser-secondary').hidden = isTimeUp;
 
     const grid = $('guesser-grid');
     grid.innerHTML = '';
@@ -765,16 +858,13 @@
     $('modal-guesser').classList.add('open');
   }
 
-  function closeGuesserModal(resume) {
+  function closeGuesserModal() {
     $('modal-guesser').classList.remove('open');
-    if (resume && state.screen === 'draw') {
-      state.timerPaused = false;
-      $('paused-banner').classList.remove('visible');
-      updateTimerUI();
-    }
+    startTimer();
   }
 
   function finishTurn(outcome) {
+    if (state.screen !== 'draw' || !$('modal-guesser').classList.contains('open')) return;
     stopTimer();
     $('modal-guesser').classList.remove('open');
     const m = state.match;
@@ -859,6 +949,25 @@
     setActiveScreen('summary');
   }
 
+  function standings(scores) {
+    const entries = Object.entries(scores).map(([id, score]) => ({ id: Number(id), score }));
+    entries.sort((a, b) => b.score - a.score);
+    entries.forEach((entry, i) => {
+      const previous = entries[i - 1];
+      entry.place = previous?.score === entry.score ? previous.place : i + 1;
+    });
+    return entries;
+  }
+
+  function podiumEntries(entries) {
+    const podium = entries.filter(e => e.place <= 3);
+    // Put a single winner at center when there are three podium columns.
+    if (podium.length === 3 && podium[1].place > 1) {
+      return [podium[1], podium[0], podium[2]];
+    }
+    return podium;
+  }
+
   function renderSummaryScoreboard() {
     const m = state.match;
     const list = $('summary-score-list');
@@ -866,8 +975,8 @@
 
     if (m.mode === 'solo') {
       $('summary-score-heading').textContent = 'Star Scoreboard';
-      const sorted = m.players.slice().sort((a, b) => m.scores[b.id] - m.scores[a.id]);
-      sorted.forEach((p, idx) => {
+      standings(m.scores).forEach(({ id, place }, idx) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         const earned = m.lastEarnedPlayerIds.includes(p.id);
         const row = document.createElement('div');
@@ -876,7 +985,7 @@
         row.style.setProperty('--p-soft', col.soft);
         row.style.setProperty('--i', String(idx));
         row.innerHTML = `
-          <span class="score-rank">#${idx + 1}</span>
+          <span class="score-rank">#${place}</span>
           <div class="score-avatar">${getAvatarById(p.avatarId).svg}</div>
           <span class="score-name">${escapeHtml(p.name)}</span>
           ${earned ? '<span class="plus-badge">+1</span>' : ''}
@@ -886,13 +995,8 @@
       });
     } else {
       $('summary-score-heading').textContent = 'Team Scoreboard';
-      const teamCount = m.mode === 'teams3' ? 3 : 2;
-      const entries = [];
-      for (let t = 0; t < teamCount; t++) {
-        entries.push({ team: TEAMS[t], score: m.teamScores[t] || 0 });
-      }
-      entries.sort((a, b) => b.score - a.score);
-      entries.forEach((e, idx) => {
+      standings(m.teamScores).forEach(({ id, score, place }, idx) => {
+        const e = { team: TEAMS[id], score };
         const earned = m.lastEarnedTeamIds.includes(e.team.id);
         const members = m.players.filter((p) => p.team === e.team.id).map((p) => p.name).join(', ');
         const row = document.createElement('div');
@@ -901,7 +1005,7 @@
         row.style.setProperty('--p-soft', e.team.soft);
         row.style.setProperty('--i', String(idx));
         row.innerHTML = `
-          <span class="score-rank">#${idx + 1}</span>
+          <span class="score-rank">#${place}</span>
           <div style="flex:1;min-width:0;">
             <div class="score-name">${escapeHtml(e.team.name)}</div>
             <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700;">${escapeHtml(members)}</div>
@@ -937,9 +1041,8 @@
     ribbonsWrap.innerHTML = '';
 
     if (m.mode === 'solo') {
-      const sorted = m.players.slice().sort((a, b) => (m.scores[b.id] - m.scores[a.id]) || (a.id - b.id));
-      const topScore = m.scores[sorted[0].id];
-      const winners = sorted.filter((p) => m.scores[p.id] === topScore);
+      const sorted = standings(m.scores);
+      const winners = sorted.filter(e => e.place === 1).map(e => m.players[e.id]);
       $('podium-title').textContent = winners.length > 3
         ? `Super Tie! ${winners.length} Champions!`
         : winners.length > 1
@@ -949,13 +1052,8 @@
         ? `Tied winners: ${winners.map((w) => w.name).join(', ')}!`
         : `${m.players.length} players finished ${m.rounds} round${m.rounds > 1 ? 's' : ''} of Doodle Party!`;
 
-      const slots = [
-        { p: sorted[1], place: 2 },
-        { p: sorted[0], place: 1 },
-        { p: sorted[2], place: 3 }
-      ].filter((s) => s.p);
-
-      slots.forEach(({ p, place }, i) => {
+      podiumEntries(sorted).forEach(({ id, place }, i) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         const div = document.createElement('div');
         div.className = 'podium-col';
@@ -977,10 +1075,11 @@
       const topGuesser = m.players.slice().sort((a, b) => m.guessPts[b.id] - m.guessPts[a.id])[0];
       const topArtist = m.players.slice().sort((a, b) => m.artistPts[b.id] - m.artistPts[a.id])[0];
 
-      sorted.forEach((p, idx) => {
+      sorted.forEach(({ id, place }, idx) => {
+        const p = m.players[id];
         const col = getColorById(p.colorId);
         let ribbon = RIBBONS[idx % RIBBONS.length];
-        if (idx === 0) ribbon = 'Grand Champion';
+        if (place === 1) ribbon = 'Grand Champion';
         else if (topGuesser && p.id === topGuesser.id && m.guessPts[p.id] > 0) ribbon = 'Speedy Guesser';
         else if (topArtist && p.id === topArtist.id && m.artistPts[p.id] > 0) ribbon = 'Super Artist';
 
@@ -1001,29 +1100,24 @@
         ribbonsWrap.appendChild(card);
       });
     } else {
-      const teamCount = m.mode === 'teams3' ? 3 : 2;
-      const teamList = [];
-      for (let t = 0; t < teamCount; t++) {
-        teamList.push({ team: TEAMS[t], score: m.teamScores[t] || 0 });
-      }
-      teamList.sort((a, b) => b.score - a.score);
-      $('podium-title').textContent = `Yay ${teamList[0].team.name}!`;
+      const teamList = standings(m.teamScores);
+      const winners = teamList.filter(e => e.place === 1).map(e => TEAMS[e.id].name);
+      $('podium-title').textContent = winners.length > 1
+        ? `It's a Tie! ${winners.join(' & ')}!`
+        : `Yay ${winners[0]}!`;
       $('podium-subtitle').textContent = 'Every artist drew amazing pictures!';
 
-      const slots = teamCount === 3
-        ? [{ e: teamList[1], place: 2 }, { e: teamList[0], place: 1 }, { e: teamList[2], place: 3 }]
-        : [{ e: teamList[0], place: 1 }, { e: teamList[1], place: 2 }];
-
-      slots.forEach(({ e, place }, i) => {
+      podiumEntries(teamList).forEach(({ id, place, score }, i) => {
+        const team = TEAMS[id];
         const div = document.createElement('div');
         div.className = 'podium-col';
         div.style.setProperty('--i', String(i));
         div.innerHTML = `
           ${place === 1 ? ICONS.crown : '<div style="height:24px;"></div>'}
-          <div class="podium-name">${escapeHtml(e.team.name)}</div>
-          <div class="podium-block place-${place}" style="background:${e.team.color};">
+          <div class="podium-name">${escapeHtml(team.name)}</div>
+          <div class="podium-block place-${place}" style="background:${team.color};">
             <span style="font-size:1.35rem;">#${place}</span>
-            <span>${e.score} &#9733;</span>
+            <span>${score} &#9733;</span>
           </div>
         `;
         stage.appendChild(div);
@@ -1041,13 +1135,15 @@
           <div class="ribbon-avatar">${getAvatarById(p.avatarId).svg}</div>
           <div class="ribbon-info">
             <div class="ribbon-name">${escapeHtml(p.name)}</div>
-            <div class="ribbon-title">${escapeHtml(TEAMS[p.team].name)} \u2022 ${RIBBONS[idx % RIBBONS.length]}</div>
+            <div class="ribbon-title">${escapeHtml(TEAMS[p.team].name)} \u2022 ${m.teamScores[p.team] === teamList[0].score ? 'Champion' : 'Super Artist'}</div>
           </div>
         `;
         ribbonsWrap.appendChild(card);
       });
     }
 
+    stage.classList.toggle('crowded', stage.childElementCount > 3);
+    stage.classList.toggle('teams', m.mode !== 'solo');
     setActiveScreen('podium');
   }
 
@@ -1179,10 +1275,10 @@
 
   function requestExitToSetup() {
     window.SoundFX.pop();
-    if (state.screen === 'draw') {
-      state.timerPaused = true;
-      updateTimerUI();
-    }
+    if (state.screen === 'draw') interruptDrawing();
+    $('exit-message').textContent = state.practice
+      ? 'Leaving Free Draw will clear your picture.'
+      : 'The current game scores will be cleared.';
     $('modal-confirm-exit').classList.add('open');
   }
 
@@ -1197,16 +1293,12 @@
     }
     if ($('modal-confirm-exit').classList.contains('open')) {
       $('modal-confirm-exit').classList.remove('open');
-      if (state.screen === 'draw') {
-        state.timerPaused = false;
-        $('paused-banner').classList.remove('visible');
-        updateTimerUI();
-      }
+      startTimer();
       return true;
     }
     if ($('modal-guesser').classList.contains('open')) {
       if (state.guesserModalReason === 'guessed') {
-        closeGuesserModal(true);
+        closeGuesserModal();
       }
       return true;
     }
@@ -1227,17 +1319,29 @@
 
   // ==================== BIND EVENTS ====================
   function bindEvents() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) window.pauseDoodleParty();
+    });
+    window.addEventListener('blur', window.pauseDoodleParty);
     $('btn-mute').addEventListener('click', () => {
       window.SoundFX.toggleMute();
       updateMuteIcon();
     });
 
+    $('btn-free-draw').addEventListener('click', startPractice);
+    $('btn-guide').addEventListener('click', () => {
+      window.SoundFX.pop();
+      setGuideVisible($('trace-guide').hidden);
+    });
+    $('btn-new-guide').addEventListener('click', () => {
+      window.SoundFX.pop();
+      nextGuide();
+    });
     $('btn-start-game').addEventListener('click', startMatch);
     $('btn-pass-ready').addEventListener('click', showPeekScreen);
     $('btn-new-cards').addEventListener('click', () => {
       window.SoundFX.pop();
-      state.match.choices = pickTwoWords();
-      state.match.selectedWord = state.match.choices[0];
+      dealCards(state.match, 2);
       renderWordChoices(true);
     });
     $('btn-start-draw').addEventListener('click', startDrawingTurn);
@@ -1249,11 +1353,7 @@
     $('btn-exit-cancel').addEventListener('click', () => {
       window.SoundFX.pop();
       $('modal-confirm-exit').classList.remove('open');
-      if (state.screen === 'draw') {
-        state.timerPaused = false;
-        $('paused-banner').classList.remove('visible');
-        updateTimerUI();
-      }
+      startTimer();
     });
     $('btn-exit-confirm').addEventListener('click', () => {
       window.SoundFX.pop();
@@ -1272,13 +1372,14 @@
     const peekOverlay = $('peek-overlay');
     const showPeek = (ev) => {
       ev.preventDefault();
-      peekOverlay.classList.add('visible');
+      if (!state.timerPaused && state.match) peekOverlay.classList.add('visible');
     };
     const hidePeek = () => peekOverlay.classList.remove('visible');
     holdBtn.addEventListener('pointerdown', showPeek);
     holdBtn.addEventListener('pointerup', hidePeek);
     holdBtn.addEventListener('pointerleave', hidePeek);
     holdBtn.addEventListener('pointercancel', hidePeek);
+    holdBtn.addEventListener('lostpointercapture', hidePeek);
 
     // Guessed It!
     $('btn-guessed-it').addEventListener('click', () => {
@@ -1286,13 +1387,10 @@
       openGuesserModal('guessed');
     });
     $('btn-everyone-helped').addEventListener('click', () => finishTurn({ type: 'everyone' }));
+    $('btn-no-guess').addEventListener('click', () => finishTurn({ type: 'none' }));
     $('btn-guesser-secondary').addEventListener('click', () => {
       window.SoundFX.pop();
-      if (state.guesserModalReason === 'timeup') {
-        finishTurn({ type: 'none' });
-      } else {
-        closeGuesserModal(true);
-      }
+      closeGuesserModal();
     });
 
     // Studio Tool Dock
