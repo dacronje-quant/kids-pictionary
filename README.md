@@ -2,7 +2,7 @@
 
 An offline Android drawing game for 2–6 players, with a Free Draw studio for one. Designed for the Galaxy Tab S9 in landscape. No ads, accounts or internet permission.
 
-[Download the latest signed APK](https://github.com/dacronje-quant/kids-pictionary/releases/latest/download/kids-pictionary-s9.apk) · [Release notes](https://github.com/dacronje-quant/kids-pictionary/releases/latest)
+[Download the signed v1.2.0 APK](https://github.com/dacronje-quant/kids-pictionary/raw/refs/heads/main/release/kids-pictionary-s9.apk) · [Release notes](release/NOTES.md) · [SHA-256](release/kids-pictionary-s9.apk.sha256)
 
 ### Upgrading from v1.1.0
 
