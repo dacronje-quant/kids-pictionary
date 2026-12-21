@@ -1,4 +1,12 @@
-# Doodle Party
+# Doodle Party Play for tablets with an existing copy
+
+[Download Doodle Party Play 1.3.0](https://github.com/dacronje-quant/kids-pictionary/raw/refs/heads/tablet-install-1.3.0/release/tablet/Doodle-Party-Play-1.3.0.apk) · [SHA-256](release/tablet/Doodle-Party-Play-1.3.0.apk.sha256)
+
+Use this APK if the normal update reports a package conflict. On a Samsung tablet, open **My Files → Downloads**, tap **Doodle-Party-Play-1.3.0.apk**, then tap **Install**. Launch **Doodle Party Play**.
+
+This build has the same game as v1.3.0 and installs alongside Doodle Party. The original app keeps its settings. Play starts with its own settings and needs future builds with the same application ID (`com.dacronje.kidspictionary.play`) and signing certificate for updates. The standard release continues to update the original app.
+
+## Standard Doodle Party
 
 An offline Android drawing game for 2–6 players, with a Free Draw studio for one. Designed for the Galaxy Tab S9 in landscape. No ads, accounts or internet permission.
 
@@ -40,6 +48,8 @@ The board supports finger and S Pen input, pressure, palm guard, three line widt
 
 ## Build and test
 
+Building this branch produces Doodle Party Play. Use the [main branch](https://github.com/dacronje-quant/kids-pictionary) to build the standard package.
+
 Use Node 22+, Python 3 with Pillow, Java 21, Gradle 8.8 and an Android SDK with platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory.
 
 ```bash
@@ -59,7 +69,3 @@ gradle -p android lintRelease
 For a local build, the script reuses `android/signing.properties` or accepts an absolute `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. A clean development checkout creates a separate key with a random password. Back up both `android/keystore/doodle-party-release.jks` and `android/signing.properties` privately. Never commit or publish them.
 
 An update to v1.2.0 or later needs the same private signing key, a higher version code and the same application ID. Update the version in `android/app/build.gradle.kts`. Before publishing, compare the certificate SHA-256 from `apksigner verify --print-certs` with `android/release-cert.sha256`.
-
-To publish an offline-signed APK, update the APK, checksum and notes in `release/` with the matching source on `main`. GitHub Actions checks the certificate, checksum, application ID, version format and bundled HTML, then publishes the matching release.
-
-For automatic publication from a matching `v*` tag, configure the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD` using the release key. The workflow checks the certificate and tag. Without the keystore it produces an unsigned artifact for local signing and skips publication.

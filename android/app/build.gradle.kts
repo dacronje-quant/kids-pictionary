@@ -17,7 +17,7 @@ android {
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
-        applicationId = "com.dacronje.kidspictionary"
+        applicationId = "com.dacronje.kidspictionary.play"
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 5
