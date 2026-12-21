@@ -1,0 +1,14 @@
+# Local Android signing & SDK config
+android/local.properties
+android/signing.properties
+android/keystore/
+android/.gradle/
+android/build/
+android/app/build/
+
+# Build outputs & verification captures
+dist/
+test-results/
+node_modules/
+__pycache__/
+*.pyc

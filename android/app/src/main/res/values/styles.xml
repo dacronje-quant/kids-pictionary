@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.DoodleParty" parent="@android:style/Theme.Material.Light.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/cream_bg</item>
+        <item name="android:colorBackground">@color/cream_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <color name="cream_bg">#FFF8EC</color>
+</resources>
