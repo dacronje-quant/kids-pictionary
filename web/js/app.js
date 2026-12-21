@@ -59,6 +59,7 @@
   function loadConfig() {
     const fallback = {
       playerCount: 6,
+      quickCount: 2,
       mode: 'solo',
       timerSeconds: 90,
       rounds: 2,
@@ -71,6 +72,7 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 6) return fallback;
       return {
+        quickCount: [2, 3, 4, 5, 6].includes(parsed.quickCount) ? parsed.quickCount : 2,
         playerCount: Math.min(6, Math.max(2, Number(parsed.playerCount) || 6)),
         mode: ['solo', 'teams2', 'teams3'].includes(parsed.mode) ? parsed.mode : 'solo',
         timerSeconds: [0, 60, 90, 120].includes(Number(parsed.timerSeconds)) ? Number(parsed.timerSeconds) : 90,
@@ -91,7 +93,7 @@
 
   const state = {
     config: loadConfig(),
-    screen: 'setup',
+    screen: 'home',
     match: null,
     practice: null,
     drawingCanvas: null,
@@ -145,19 +147,25 @@
     setAmbientOrbs('#FFD1DC', '#BFE9FF', '#FFE9A8');
   }
 
-  function setActiveScreen(name) {
+  function setActiveScreen(name, { keepDrawing = false } = {}) {
     state.screen = name;
+    const simple = !!(state.match?.quick || state.practice?.simple);
+    $('app').classList.toggle('story', name === 'home' || (simple && name !== 'setup'));
+    $('app').classList.toggle('quick', !!state.match?.quick && name !== 'home' && name !== 'setup');
+    closeTools();
     document.querySelectorAll('.screen').forEach((el) => {
-      el.classList.toggle('active', el.id === `screen-${name}`);
+      const active = el.id === `screen-${name}`;
+      el.classList.toggle('active', active);
+      el.inert = !active;
     });
-    if (name === 'setup') {
+    if (name === 'setup' || name === 'home') {
       state.match = null;
       state.practice = null;
       resetAmbientOrbs();
       requestAnimationFrame(() => updateAllGliders());
     } else if (name === 'podium') {
       setAmbientOrbs('#FDE68A', '#DDD6FE', '#BAE6FD');
-    } else if (name === 'draw') {
+    } else if (name === 'draw' && !keepDrawing) {
       state.drawingCanvas.resize(false);
       state.drawingCanvas.resetBlank();
     }
@@ -172,16 +180,64 @@
     setAmbientOrbs(color.soft, color.hex + '44', '#FFF3C4');
   }
 
-  function activePlayers() {
-    return state.config.players.slice(0, state.config.playerCount).map((p) => ({
+  function activePlayers(count) {
+    return state.config.players.slice(0, count).map((p) => ({
       ...p,
       name: (p.name || '').trim() || getAvatarById(p.avatarId).defaultName
     }));
   }
 
   function updateMuteIcon() {
-    $('btn-mute').setAttribute('aria-pressed', String(window.SoundFX.muted));
-    $('btn-mute').innerHTML = window.SoundFX.muted ? ICONS.soundOff : ICONS.soundOn;
+    for (const id of ['btn-mute', 'home-mute']) {
+      $(id).setAttribute('aria-pressed', String(window.SoundFX.muted));
+      $(id).innerHTML = window.SoundFX.muted ? ICONS.soundOff : ICONS.soundOn;
+    }
+  }
+
+  function symbol(name) {
+    return `<svg class="action-icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  }
+
+  function selectCount() {
+    for (const button of $('quick-count').children) {
+      button.setAttribute('aria-pressed', String(Number(button.textContent) === state.config.quickCount));
+    }
+  }
+
+  function initHome() {
+    const colors = ['#FF5774', '#FFAA1D', '#36C594', '#4E97FF', '#A178EF', '#F967AD'];
+    const angles = [-8, 5, -5, 4, -7, 6];
+    $('party-logo').querySelectorAll('span').forEach((word, i) => {
+      word.innerHTML = Array.from(word.textContent, (letter, j) =>
+        `<b style="color:${colors[(j + i * 2) % colors.length]};transform:rotate(${angles[j]}deg)">${letter}</b>`
+      ).join('');
+    });
+    for (let count = 2; count <= 6; count++) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = count;
+      button.setAttribute('aria-label', count + ' players');
+      button.addEventListener('click', () => {
+        window.SoundFX.pop();
+        state.config.quickCount = count;
+        saveConfig();
+        selectCount();
+      });
+      $('quick-count').appendChild(button);
+    }
+    selectCount();
+    $('setup-home').innerHTML = ICONS.home;
+    $('showcase-home').insertAdjacentHTML('afterbegin', ICONS.home);
+    $('help-pick').innerHTML = window.WORDS.find(w => w.id === 'sun').svg;
+  }
+
+  function returnToMenu() {
+    const home = state.match?.quick || state.practice?.simple || state.screen === 'setup';
+    stopTimer();
+    clearConfetti();
+    closeAllModals();
+    setActiveScreen(home ? 'home' : 'setup');
+    if (!home) renderSetup();
   }
 
   // ==================== SLIDING GLIDER PILLS ====================
@@ -218,6 +274,7 @@
 
   // ==================== SETUP RENDERING ====================
   function initStaticUI() {
+    initHome();
     $('btn-pass-home').innerHTML = ICONS.home;
     $('btn-peek-home').innerHTML = ICONS.home;
     $('btn-draw-home').innerHTML = ICONS.home;
@@ -480,8 +537,7 @@
   }
 
   // ==================== MATCH LOGIC ====================
-  function filteredWordPool() {
-    const pack = state.config.pack;
+  function filteredWordPool(pack) {
     if (pack === 'all') return window.WORDS.slice();
     if (pack === 'easy') return window.WORDS.filter((w) => w.difficulty === 'easy');
     const byCat = window.WORDS.filter((w) => w.category === pack);
@@ -497,7 +553,7 @@
 
   // Finish each pack before recycling it, even when an odd card is left.
   function dealCards(deck, count) {
-    const pool = filteredWordPool();
+    const pool = filteredWordPool(deck.quick ? 'easy' : state.config.pack);
     const picked = [];
     for (let i = 0; i < count; i++) {
       let available = pool.filter(w => !deck.usedWordIds.has(w.id));
@@ -537,7 +593,7 @@
 
   function startPractice() {
     window.SoundFX.select();
-    state.practice = { usedWordIds: new Set(), choices: [] };
+    state.practice = { simple: state.screen === 'home', usedWordIds: new Set(), choices: [] };
     $('screen-draw').classList.add('practice');
     $('paused-banner').classList.remove('visible');
     $('peek-overlay').classList.remove('visible');
@@ -545,13 +601,14 @@
     setActiveScreen('draw');
   }
 
-  function startMatch() {
-    if (emptyTeam()) return;
+  function startMatch(quick = false) {
+    if (!quick && emptyTeam()) return;
     window.SoundFX.select();
     clearConfetti();
-    const players = activePlayers();
-    const mode = state.config.mode;
-    const totalTurns = players.length * state.config.rounds;
+    const players = activePlayers(quick ? state.config.quickCount : state.config.playerCount);
+    const mode = quick ? 'solo' : state.config.mode;
+    const rounds = quick ? 1 : state.config.rounds;
+    const totalTurns = players.length * rounds;
 
     const scores = {};
     const artistPts = {};
@@ -569,8 +626,9 @@
     state.match = {
       players,
       mode,
-      rounds: state.config.rounds,
-      timerSeconds: state.config.timerSeconds,
+      quick,
+      rounds,
+      timerSeconds: quick ? 0 : state.config.timerSeconds,
       totalTurns,
       turnIndex: 0,
       scores,
@@ -602,10 +660,12 @@
     const roundNum = Math.floor(m.turnIndex / m.players.length) + 1;
     setArtistTheme(artist);
 
-    $('pass-turn-chip').textContent = `Round ${roundNum} of ${m.rounds} \u2022 Turn ${m.turnIndex + 1} of ${m.totalTurns}`;
+    $('pass-turn-chip').textContent = m.quick
+      ? `Turn ${m.turnIndex + 1} of ${m.totalTurns}`
+      : `Round ${roundNum} of ${m.rounds} • Turn ${m.turnIndex + 1} of ${m.totalTurns}`;
     $('pass-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
-    $('pass-title').textContent = `Pass the tablet to ${artist.name}!`;
-    $('btn-pass-ready').textContent = `I'm ${artist.name} \u2014 Show My Word!`;
+    $('pass-title').textContent = m.quick ? `${artist.name}'s turn!` : `Pass the tablet to ${artist.name}!`;
+    $('btn-pass-ready').innerHTML = `I'm ready! ${symbol('arrow')}`;
     setActiveScreen('pass');
   }
 
@@ -617,7 +677,7 @@
     dealCards(m, 2);
 
     $('peek-mini-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
-    $('peek-heading').textContent = `${artist.name}, pick a picture to draw!`;
+    $('peek-heading').textContent = m.quick ? 'Tap a picture to draw!' : `${artist.name}, pick a picture to draw!`;
     renderWordChoices(true);
     setActiveScreen('peek');
   }
@@ -629,8 +689,8 @@
     m.choices.forEach((wordObj, idx) => {
       const card = document.createElement('button');
       card.type = 'button';
-      const isSel = m.selectedWord && m.selectedWord.id === wordObj.id;
-      card.setAttribute('aria-pressed', String(isSel));
+      const isSel = !m.quick && m.selectedWord && m.selectedWord.id === wordObj.id;
+      if (!m.quick) card.setAttribute('aria-pressed', String(isSel));
       card.className = 'word-choice-card' + (isSel ? ' selected' : '') + (animateFlip ? ' flip-in' : '');
       if (animateFlip) {
         card.style.animationDelay = `${idx * 70}ms`;
@@ -642,9 +702,13 @@
         <div class="word-choice-label">${escapeHtml(wordObj.word)}</div>
       `;
       card.addEventListener('click', () => {
-        window.SoundFX.pop();
         m.selectedWord = wordObj;
-        renderWordChoices(false);
+        if (m.quick) {
+          startDrawingTurn();
+        } else {
+          window.SoundFX.pop();
+          renderWordChoices(false);
+        }
       });
       wrap.appendChild(card);
     });
@@ -661,6 +725,7 @@
     setGuideVisible(false);
     $('draw-artist-avatar').innerHTML = getAvatarById(artist.avatarId).svg;
     $('draw-artist-name').textContent = artist.name;
+    $('btn-guessed-it').querySelector('span').textContent = m.quick ? 'Done!' : 'Guessed it!';
     $('peek-overlay-art').innerHTML = m.selectedWord.svg;
     $('peek-overlay-word').textContent = m.selectedWord.word;
     $('peek-overlay').classList.remove('visible');
@@ -785,6 +850,10 @@
     $('tool-eraser').classList.toggle('active', cs.tool === 'eraser');
     $('tool-palm').classList.toggle('palm-on', cs.palmGuard);
     $('tool-palm').setAttribute('aria-pressed', String(cs.palmGuard));
+    for (const btn of document.querySelectorAll('.tool-dock .tool-btn:not(#tool-more, #tool-palm, #tool-undo, #tool-redo, #tool-clear)')) {
+      btn.setAttribute('aria-pressed', String(btn.matches('.active, .glow-active, .rainbow-active')));
+    }
+    $('tool-more').classList.toggle('active', ['glow', 'fill'].includes(cs.tool));
     $('tool-undo').disabled = !cs.canUndo;
     $('tool-redo').disabled = !cs.canRedo;
 
@@ -793,6 +862,7 @@
         'active',
         cs.tool !== 'eraser' && cs.tool !== 'rainbow' && btn.dataset.hex.toLowerCase() === cs.color.toLowerCase()
       );
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
     });
   }
 
@@ -864,8 +934,9 @@
   }
 
   function finishTurn(outcome) {
-    if (state.screen !== 'draw' || !$('modal-guesser').classList.contains('open')) return;
-    stopTimer();
+    if (state.screen !== 'draw' || !state.match) return;
+    if (!state.match.quick && !$('modal-guesser').classList.contains('open')) return;
+    interruptDrawing();
     $('modal-guesser').classList.remove('open');
     const m = state.match;
     const artist = currentArtist();
@@ -877,9 +948,14 @@
 
     let title = 'Great Drawing!';
     let subtitle = `Nobody guessed ${artist.name}'s picture this time.`;
-    let guessedLabel = 'No guess';
+    let guessedLabel = '';
 
-    if (outcome.type === 'player') {
+    if (m.quick) {
+      title = `${artist.name} drew a picture!`;
+      subtitle = '';
+      window.SoundFX.correct();
+      fireConfetti();
+    } else if (outcome.type === 'player') {
       window.SoundFX.correct();
       fireConfetti();
       m.scores[artist.id] += 1;
@@ -920,14 +996,15 @@
       guessedLabel = 'Everyone';
     }
 
-    m.history.push({
+    // A child can reopen the picture and finish the same turn again.
+    m.history[m.turnIndex] = {
       turnNumber: m.turnIndex + 1,
       artistName: artist.name,
       artistAvatarId: artist.avatarId,
       guessedLabel,
       word: wordObj.word,
       thumb
-    });
+    };
 
     $('summary-title').textContent = title;
     $('summary-subtitle').textContent = subtitle;
@@ -936,10 +1013,15 @@
     $('summary-word-svg').innerHTML = wordObj.svg;
     $('summary-word-text').textContent = wordObj.word;
 
-    renderSummaryScoreboard();
+    if (!m.quick) renderSummaryScoreboard();
 
     const isLastTurn = m.turnIndex + 1 >= m.totalTurns;
-    if (isLastTurn) {
+    if (m.quick) {
+      const next = m.players[m.turnIndex + 1];
+      $('btn-next-turn').innerHTML = isLastTurn
+        ? `${symbol('star')} Our pictures`
+        : `<span class="next-friend">${getAvatarById(next.avatarId).svg}</span>Next up, ${escapeHtml(next.name)}! ${symbol('arrow')}`;
+    } else if (isLastTurn) {
       $('btn-next-turn').textContent = 'See Winners!';
     } else {
       const nextArtist = m.players[(m.turnIndex + 1) % m.players.length];
@@ -1023,7 +1105,14 @@
     const m = state.match;
     m.turnIndex += 1;
     if (m.turnIndex >= m.totalTurns) {
-      showPodiumScreen();
+      if (m.quick) {
+        window.SoundFX.fanfare();
+        fillGallery($('showcase-grid'));
+        setActiveScreen('showcase');
+        fireConfetti(true);
+      } else {
+        showPodiumScreen();
+      }
     } else {
       showPassScreen();
     }
@@ -1150,28 +1239,35 @@
   function openGallery() {
     window.SoundFX.pop();
     clearConfetti();
-    const grid = $('gallery-grid');
+    fillGallery($('gallery-grid'));
+    $('modal-gallery').classList.add('open');
+  }
+
+  function fillGallery(grid) {
     grid.innerHTML = '';
-    (state.match ? state.match.history : []).forEach((item) => {
+    state.match.history.forEach((item) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'gallery-item';
+      const avatar = state.match.quick
+        ? `<span class="gallery-avatar" aria-hidden="true">${getAvatarById(item.artistAvatarId).svg}</span>` : 'By ';
       card.innerHTML = `
         <div class="gallery-thumb"><img src="${item.thumb}" alt="${escapeHtml(item.word)}" /></div>
         <div class="gallery-word">${escapeHtml(item.word)}</div>
-        <div class="gallery-meta">By ${escapeHtml(item.artistName)} &bull; Guessed: ${escapeHtml(item.guessedLabel)}</div>
+        <div class="gallery-meta">${avatar}${escapeHtml(item.artistName)}${item.guessedLabel ? ' • Guessed by ' + escapeHtml(item.guessedLabel) : ''}</div>
       `;
       card.addEventListener('click', () => openLightbox(item));
       grid.appendChild(card);
     });
-    $('modal-gallery').classList.add('open');
   }
 
   function openLightbox(item) {
     window.SoundFX.pop();
     $('lightbox-img').src = item.thumb;
     $('lightbox-word').textContent = item.word;
-    $('lightbox-meta').textContent = `Drawn by ${item.artistName} \u2022 Guessed by: ${item.guessedLabel}`;
+    $('lightbox-meta').textContent = `Drawn by ${item.artistName}` +
+      (item.guessedLabel ? ` • Guessed by ${item.guessedLabel}` : '');
+    $('btn-close-lightbox').textContent = state.match.quick ? 'All pictures' : 'Back to Gallery';
     $('modal-lightbox').classList.add('open');
   }
 
@@ -1204,6 +1300,7 @@
   }
 
   function fireConfetti(big = false) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = $('confetti-canvas');
     const ctx = canvas.getContext('2d');
     const w = window.innerWidth;
@@ -1269,6 +1366,17 @@
   }
 
   // ==================== MODALS & ANDROID BACK ====================
+  function keepDrawing() {
+    if (!state.match?.quick || state.screen !== 'summary') return;
+    clearConfetti();
+    setActiveScreen('draw', { keepDrawing: true });
+  }
+
+  function closeTools() {
+    $('tool-more').setAttribute('aria-expanded', 'false');
+    $('screen-draw').classList.remove('tools-open');
+  }
+
   function closeAllModals() {
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
   }
@@ -1276,13 +1384,24 @@
   function requestExitToSetup() {
     window.SoundFX.pop();
     if (state.screen === 'draw') interruptDrawing();
-    $('exit-message').textContent = state.practice
+    const home = state.match?.quick || state.practice?.simple;
+    $('exit-modal-title').textContent = home ? 'Go home?' : 'Go back to Setup?';
+    $('btn-exit-confirm').textContent = home ? 'Go home' : 'Back to Setup';
+    $('exit-message').textContent = state.match?.quick ? 'This will clear your pictures.' : state.practice
       ? 'Leaving Free Draw will clear your picture.'
       : 'The current game scores will be cleared.';
     $('modal-confirm-exit').classList.add('open');
   }
 
   window.handleAndroidBack = function () {
+    if ($('modal-help').classList.contains('open')) {
+      $('modal-help').classList.remove('open');
+      return true;
+    }
+    if ($('screen-draw').classList.contains('tools-open')) {
+      closeTools();
+      return true;
+    }
     if ($('modal-lightbox').classList.contains('open')) {
       $('modal-lightbox').classList.remove('open');
       return true;
@@ -1302,7 +1421,15 @@
       }
       return true;
     }
-    if (state.screen !== 'setup') {
+    if (state.screen === 'summary' && state.match?.quick) {
+      keepDrawing();
+      return true;
+    }
+    if (state.screen === 'setup') {
+      returnToMenu();
+      return true;
+    }
+    if (state.screen !== 'home') {
       requestExitToSetup();
       return true;
     }
@@ -1323,11 +1450,38 @@
       if (document.hidden) window.pauseDoodleParty();
     });
     window.addEventListener('blur', window.pauseDoodleParty);
-    $('btn-mute').addEventListener('click', () => {
-      window.SoundFX.toggleMute();
-      updateMuteIcon();
+    for (const id of ['btn-mute', 'home-mute']) {
+      $(id).addEventListener('click', () => {
+        window.SoundFX.toggleMute();
+        updateMuteIcon();
+      });
+    }
+    $('home-options').addEventListener('click', () => {
+      window.SoundFX.pop();
+      setActiveScreen('setup');
+      renderSetup();
     });
-
+    $('setup-home').addEventListener('click', returnToMenu);
+    $('home-help').addEventListener('click', () => {
+      window.SoundFX.pop();
+      $('modal-help').classList.add('open');
+    });
+    $('help-close').addEventListener('click', () => $('modal-help').classList.remove('open'));
+    for (const id of ['btn-quick', 'quick-again']) {
+      $(id).addEventListener('click', () => startMatch(true));
+    }
+    $('btn-keep-drawing').addEventListener('click', keepDrawing);
+    $('showcase-home').addEventListener('click', returnToMenu);
+    $('home-free').addEventListener('click', startPractice);
+    $('tool-more').addEventListener('click', () => {
+      window.SoundFX.pop();
+      const open = $('screen-draw').classList.toggle('tools-open');
+      $('tool-more').setAttribute('aria-expanded', String(open));
+    });
+    $('tool-dismiss').addEventListener('click', closeTools);
+    document.querySelector('.tool-dock').addEventListener('click', ev => {
+      if (ev.target.closest('button:not(#tool-more)')) closeTools();
+    });
     $('btn-free-draw').addEventListener('click', startPractice);
     $('btn-guide').addEventListener('click', () => {
       window.SoundFX.pop();
@@ -1337,7 +1491,7 @@
       window.SoundFX.pop();
       nextGuide();
     });
-    $('btn-start-game').addEventListener('click', startMatch);
+    $('btn-start-game').addEventListener('click', () => startMatch());
     $('btn-pass-ready').addEventListener('click', showPeekScreen);
     $('btn-new-cards').addEventListener('click', () => {
       window.SoundFX.pop();
@@ -1357,11 +1511,7 @@
     });
     $('btn-exit-confirm').addEventListener('click', () => {
       window.SoundFX.pop();
-      stopTimer();
-      clearConfetti();
-      closeAllModals();
-      setActiveScreen('setup');
-      renderSetup();
+      returnToMenu();
     });
 
     $('btn-pause-timer').addEventListener('click', togglePauseTimer);
@@ -1384,7 +1534,8 @@
     // Guessed It!
     $('btn-guessed-it').addEventListener('click', () => {
       window.SoundFX.pop();
-      openGuesserModal('guessed');
+      if (state.match?.quick) finishTurn({ type: 'picture' });
+      else openGuesserModal('guessed');
     });
     $('btn-everyone-helped').addEventListener('click', () => finishTurn({ type: 'everyone' }));
     $('btn-no-guess').addEventListener('click', () => finishTurn({ type: 'none' }));
@@ -1456,7 +1607,7 @@
         $('modal-lightbox').classList.remove('open');
       }
     });
-    $('btn-play-again').addEventListener('click', startMatch);
+    $('btn-play-again').addEventListener('click', () => startMatch());
     $('btn-change-players').addEventListener('click', () => {
       window.SoundFX.pop();
       clearConfetti();
@@ -1469,6 +1620,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     initStaticUI();
     bindEvents();
+    setActiveScreen('home');
     renderSetup();
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => updateAllGliders());

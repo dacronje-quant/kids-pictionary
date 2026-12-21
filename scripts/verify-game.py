@@ -31,6 +31,98 @@ def draw_stroke(page, points, steps=5):
     page.mouse.up()
 
 
+def check_quick_play(page):
+    """Play through the children's game with touch, including an accidental Done."""
+    no_motion = page.add_style_tag(content="*, *::before, *::after { animation: none !important; transition: none !important; }")
+    page.set_default_timeout(6000)
+
+    def tap(selector):
+        page.locator(selector).tap()
+
+    def back():
+        assert page.evaluate("window.handleAndroidBack()")
+
+    assert page.is_visible("#screen-home.active")
+    assert page.inner_text('#quick-count [aria-pressed="true"]') == "2"
+    page.screenshot(path=str(OUT_DIR / "00_home.png"))
+    tap("#home-help")
+    assert page.is_visible("#modal-help.open") and page.locator(".how-steps strong").count() == 3
+    page.screenshot(path=str(OUT_DIR / "00a_help.png"))
+    back()
+    tap("#quick-count button:last-child")
+    assert page.inner_text('#quick-count [aria-pressed="true"]') == "6"
+    tap("#quick-count button:first-child")
+    tap("#btn-quick")
+    easy = set(page.evaluate("WORDS.filter(w => w.difficulty === 'easy').map(w => w.word)"))
+    seen = set()
+    drawings = []
+    for turn in (1, 2):
+        assert page.inner_text("#pass-turn-chip") == f"Turn {turn} of 2"
+        tap("#btn-pass-ready")
+        assert not page.is_visible("#btn-start-draw")
+        for deal in range(2):
+            if deal:
+                tap("#btn-new-cards")
+            cards = page.locator(".word-choice-label").all_text_contents()
+            assert len(set(cards)) == 2 and set(cards) <= easy and not seen.intersection(cards)
+            seen.update(cards)
+        drawings.append(cards[0])
+        tap("#word-choices button:first-child")
+        assert page.is_visible("#screen-draw.active") and not page.is_visible("#timer-text")
+        assert not page.is_visible("#tool-clear") and not page.is_visible("#tool-palm")
+        assert page.inner_text("#btn-guessed-it").strip() == "Done!"
+        page.dispatch_event("#btn-hold-peek", "pointerdown")
+        assert page.inner_text("#peek-overlay-word") == cards[0]
+        page.dispatch_event("#btn-hold-peek", "pointerup")
+        assert not page.is_visible("#peek-overlay")
+        blank = canvas_hash(page)
+        tap("#draw-canvas")
+        ink = canvas_hash(page)
+        assert ink != blank
+        tap("#tool-undo")
+        assert canvas_hash(page) == blank
+        tap("#tool-more")
+        assert page.is_visible("#tool-redo")
+        back()
+        assert not page.is_visible("#tool-redo")
+        tap("#tool-more")
+        tap("#tool-redo")
+        assert not page.is_visible("#tool-redo") and canvas_hash(page) == ink
+        tap("#btn-guessed-it")
+        assert page.is_visible("#screen-summary.active") and not page.is_visible(".scoreboard-card")
+        assert page.inner_text("#summary-word-text") == cards[0]
+        if turn == 1:
+            tap("#btn-keep-drawing")
+            assert canvas_hash(page) == ink
+            tap("#tool-undo")
+            assert canvas_hash(page) == blank
+            tap("#tool-rainbow")
+            tap("#draw-canvas")
+            assert canvas_hash(page) != blank
+            tap("#btn-guessed-it")
+        tap("#btn-next-turn")
+
+    assert page.is_visible("#screen-showcase.active")
+    assert page.locator("#showcase-grid .gallery-word").all_text_contents() == drawings
+    page.screenshot(path=str(OUT_DIR / "00b_pictures.png"))
+    tap("#showcase-grid button:first-child")
+    assert page.is_visible("#modal-lightbox.open")
+    back()
+    tap("#quick-again")
+    assert page.inner_text("#pass-turn-chip") == "Turn 1 of 2"
+    back()
+    tap("#btn-exit-confirm")
+    tap("#home-free")
+    assert page.is_visible("#trace-guide svg") and not page.is_visible("#btn-guessed-it")
+    tap("#btn-guide")
+    assert not page.is_visible("#trace-guide")
+    back()
+    tap("#btn-exit-confirm")
+    assert page.is_visible("#screen-home.active")
+    no_motion.evaluate("style => style.remove()")
+    print("OK touch quick play, easy clues, drawing recovery, shared gallery, replay and Free Draw")
+
+
 def check_gameplay(page):
     page.set_viewport_size({"width": 960, "height": 540})
     page.add_style_tag(content="*, *::before, *::after { animation: none !important; transition: none !important; }")
@@ -143,7 +235,7 @@ def check_gameplay(page):
     click("[data-timer='60']")
     click("#btn-start-game")
     drawing_turn()
-    assert page.evaluate("""() => [...document.querySelectorAll('.tool-btn')].every(b => {
+    assert page.evaluate("""() => [...document.querySelectorAll('.tool-btn')].filter(b => b.getClientRects().length).every(b => {
         const r = b.getBoundingClientRect();
         return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button') === b;
     })""")
@@ -186,7 +278,7 @@ def main():
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_PATH"))
-        context = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2)
+        context = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2, has_touch=True)
         page = context.new_page()
 
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
@@ -206,6 +298,10 @@ def main():
         print("Loaded fonts:", sorted(set(loaded_fonts)))
         assert "Fredoka" in loaded_fonts, f"Fredoka font did not load: {loaded_fonts}"
         assert "Nunito" in loaded_fonts, f"Nunito font did not load: {loaded_fonts}"
+
+        check_quick_play(page)
+        page.locator("#home-options").tap()
+        page.wait_for_timeout(450)
 
         # 1. Verify Setup screen opens with 6 players and fits inside 1280x800
         active_count = page.locator(".count-pill.active").inner_text()

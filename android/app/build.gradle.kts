@@ -20,8 +20,8 @@ android {
         applicationId = "com.dacronje.kidspictionary"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 4
-        versionName = (project.findProperty("appVersionName") as String?) ?: "1.2.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 5
+        versionName = (project.findProperty("appVersionName") as String?) ?: "1.3.0"
     }
 
     signingConfigs {

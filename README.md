@@ -2,17 +2,33 @@
 
 An offline Android drawing game for 2–6 players, with a Free Draw studio for one. Designed for the Galaxy Tab S9 in landscape. No ads, accounts or internet permission.
 
-[Download the signed v1.2.0 APK](https://github.com/dacronje-quant/kids-pictionary/raw/refs/heads/main/release/kids-pictionary-s9.apk) · [Release notes](release/NOTES.md) · [SHA-256](release/kids-pictionary-s9.apk.sha256)
+[Download the signed v1.3.0 APK](https://github.com/dacronje-quant/kids-pictionary/releases/download/v1.3.0/kids-pictionary-s9.apk) · [Release notes](release/NOTES.md) · [SHA-256](release/kids-pictionary-s9.apk.sha256)
 
-### Upgrading from v1.1.0
+![Doodle Party home screen with the cat, rabbit, player count, Play and Free Draw](docs/home.png)
 
-The original build used a temporary signing key. Android requires uninstalling v1.1.0 before installing v1.2.0. Note down any player names and settings you want to keep first. Uninstalling clears them.
+### Installing the game
 
-Open the APK in My Files or your browser's downloads. If Android prompts you, allow installation from that app, then tap **Install**. Android 8.0 or later is required.
+Open the APK on Android 8.0 or later. If prompted, allow installation from the app you used to open the download.
 
-## How to play
+- **From v1.2.0**, tap **Update**. Your player names and settings carry over.
+- **From v1.1.0**, note down your player names and settings first. That build used a temporary signing key, so Android requires a one-time uninstall. Uninstalling clears your settings.
 
-- **Free Draw** opens the drawing board with an optional tracing guide from the selected pack. **Hide Guide** reveals the drawing alone. **New Picture** changes the guide without erasing any strokes. Leaving Free Draw clears the picture.
+## A first game together
+
+1. Choose **2–6 players** and tap **Play**. Tap **?** to see the steps in pictures.
+2. Pass the tablet to the animal shown. While everyone else looks away, tap **I'm ready!** and choose one of two easy pictures. Tap **New pictures** for another pair.
+3. Draw while friends guess out loud. **Hold to peek** shows the secret again. There is no clock or score.
+4. Tap **Done!** to show the drawing and answer together. If you tapped too soon, **Keep drawing** brings the picture back. Pass the tablet to the next player.
+5. After one turn each, open **Our pictures**. Tap any drawing to see it up close. Playing again or going home ends the gallery.
+
+**Free Draw** lets a child draw alone. **Hide Guide** hides the tracing picture. **New Picture** changes it without erasing any strokes. Leaving Free Draw clears the picture.
+
+Games started from the home screen keep **Draw**, **Rainbow**, **Erase** and **Undo** handy on the drawing board. Tap **More** for brush sizes, glow, fill, redo and clear.
+
+## Game Setup
+
+Open the gear to set names, animals, teams, rounds, timers and picture packs. You can also open Free Draw here with all the tools visible, including S Pen palm guard.
+
 - **Everyone Plays** gives one star each to the artist and the first correct guesser. **Everyone Helped** gives just the artist one star.
 - **2 Teams** works with 4–6 players. **3 Teams** needs 6 players. Tap a badge to move a player. Each team needs at least one member. The guessing team gets one star, or the artist's team gets one for **Everyone Helped**.
 - Choose 1–3 rounds, a 60, 90 or 120 second timer, or **Chill** for unlimited time. Each player draws once per round. Passing the tablet hides the secret until the artist is ready.
@@ -42,7 +58,7 @@ gradle -p android lintRelease
 
 For a local build, the script reuses `android/signing.properties` or accepts an absolute `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. A clean development checkout creates a separate key with a random password. Back up both `android/keystore/doodle-party-release.jks` and `android/signing.properties` privately. Never commit or publish them.
 
-An update to v1.2.0 needs the same private signing key, a higher version code and the same application ID. Update the version in `android/app/build.gradle.kts`. Before publishing, compare the certificate SHA-256 from `apksigner verify --print-certs` with `android/release-cert.sha256`.
+An update to v1.2.0 or later needs the same private signing key, a higher version code and the same application ID. Update the version in `android/app/build.gradle.kts`. Before publishing, compare the certificate SHA-256 from `apksigner verify --print-certs` with `android/release-cert.sha256`.
 
 To publish an offline-signed APK, update the APK, checksum and notes in `release/` with the matching source on `main`. GitHub Actions checks the certificate, checksum, application ID, version format and bundled HTML, then publishes the matching release.
 

@@ -7,7 +7,7 @@ const rootDir = path.resolve(__dirname, '..');
 const webDir = path.join(rootDir, 'web');
 
 const htmlPath = path.join(webDir, 'index.html');
-const cssPath = path.join(webDir, 'css', 'styles.css');
+const cssFiles = ['styles.css', 'party.css'];
 const fontsDir = path.join(webDir, 'assets', 'fonts');
 const jsFiles = ['avatars.js', 'words.js', 'audio.js', 'canvas.js', 'app.js'];
 
@@ -28,13 +28,12 @@ for (const spec of fontSpecs) {
 }
 
 let html = fs.readFileSync(htmlPath, 'utf8');
-const css = fs.readFileSync(cssPath, 'utf8');
-
-// Inline fonts + CSS (using replacer function so '$' characters are never interpreted)
-html = html.replace(
-  /<link\s+rel="stylesheet"\s+href="css\/styles\.css"\s*\/?>/,
-  () => `<style>\n${fontCss}\n${css}\n</style>`
-);
+for (const name of cssFiles) {
+  const css = fs.readFileSync(path.join(webDir, 'css', name), 'utf8');
+  const link = `<link rel="stylesheet" href="css/${name}" />`;
+  if (!html.includes(link)) throw new Error(`Missing stylesheet ${name}`);
+  html = html.replace(link, () => `<style>\n${name === 'styles.css' ? fontCss : ''}${css}\n</style>`);
+}
 
 // Inline each classic script
 for (const file of jsFiles) {
