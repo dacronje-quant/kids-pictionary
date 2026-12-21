@@ -3,14 +3,20 @@ package com.dacronje.kidspictionary;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -18,21 +24,30 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import java.util.Collections;
+
 public class MainActivity extends Activity {
 
-    private static final int CREAM_BG = Color.parseColor("#FFF8EC");
+    // Keep this address. Saved names and settings from earlier versions are stored against it.
+    private static final String GAME_URL = "file:///android_asset/www/index.html";
+    private static final int SKY = Color.parseColor("#5AC5F8");
+    private static final long SPLASH_LIMIT_MS = 4000L;
+
     private WebView webView;
-    private long lastBackPressMs = 0L;
+    private DoodleVoice voice;
+    private boolean gameLoaded;
+    private long lastBackPressMs;
     private OnBackInvokedCallback backInvokedCallback;
 
-    @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        window.getDecorView().setBackgroundColor(CREAM_BG);
+        window.getDecorView().setBackgroundColor(SKY);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.layoutInDisplayCutoutMode =
@@ -41,38 +56,97 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(CREAM_BG);
+        webView.setBackgroundColor(SKY);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
         webView.setHapticFeedbackEnabled(false);
         webView.setLongClickable(false);
         webView.setOnLongClickListener(v -> true);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); // Bundled android_asset files remain accessible.
         settings.setAllowContentAccess(false);
+        settings.setBlockNetworkLoads(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
-        settings.setDisplayZoomControls(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setTextZoom(100);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new GameClient());
         webView.setWebChromeClient(new WebChromeClient());
+        voice = new DoodleVoice(this, () -> runOnUiThread(() ->
+                runInGame("window.onDoodleVoiceReady && window.onDoodleVoiceReady()")));
+        webView.addJavascriptInterface(voice, "DoodleVoice");
 
         setContentView(webView);
         applyImmersiveFullscreen();
         registerBackHandler();
+        keepSplashUntilLoaded();
+        protectScreenEdges();
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl("file:///android_asset/www/index.html");
+            webView.loadUrl(GAME_URL);
+        }
+    }
+
+    private final class GameClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return true; // The game is one bundled page. Nothing else may open.
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            gameLoaded = true;
+            view.invalidate();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            // Android may reclaim the WebView in the background. Start the game again instead of closing.
+            if (view == webView) {
+                webView.destroy();
+                webView = null;
+                recreate();
+            }
+            return true;
+        }
+    }
+
+    private void runInGame(String script) {
+        if (webView != null) {
+            webView.evaluateJavascript(script, null);
+        }
+    }
+
+    /** Holds the splash picture until the first screen is ready, so there is no blank flash. */
+    private void keepSplashUntilLoaded() {
+        long deadline = SystemClock.uptimeMillis() + SPLASH_LIMIT_MS;
+        View content = findViewById(android.R.id.content);
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (!gameLoaded && SystemClock.uptimeMillis() < deadline) {
+                    return false;
+                }
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
+    }
+
+    /** Drawing right up to the edge must not trigger Android's Back gesture. */
+    private void protectScreenEdges() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            webView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                    v.setSystemGestureExclusionRects(
+                            Collections.singletonList(new Rect(0, 0, r - l, b - t))));
         }
     }
 
@@ -97,16 +171,12 @@ public class MainActivity extends Activity {
                     if ("true".equals(value)) {
                         return;
                     }
-                    long now = System.currentTimeMillis();
-                    if (now - lastBackPressMs < 2200L) {
+                    long now = SystemClock.uptimeMillis();
+                    if (lastBackPressMs > 0 && now - lastBackPressMs < 2200L) {
                         finish();
                     } else {
                         lastBackPressMs = now;
-                        Toast.makeText(
-                                MainActivity.this,
-                                "Press back again to close Doodle Party",
-                                Toast.LENGTH_SHORT
-                        ).show();
+                        Toast.makeText(this, R.string.press_back_again, Toast.LENGTH_SHORT).show();
                     }
                 }
         );
@@ -114,6 +184,7 @@ public class MainActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation") // Android 13 and later use the callback above.
     public void onBackPressed() {
         dispatchBackToGame();
     }
@@ -166,7 +237,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (webView != null) {
-            webView.evaluateJavascript("window.pauseDoodleParty && window.pauseDoodleParty()", null);
+            runInGame("window.pauseDoodleParty && window.pauseDoodleParty()");
             webView.onPause();
         }
     }
@@ -184,6 +255,9 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
+        }
+        if (voice != null) {
+            voice.shutdown();
         }
         if (webView != null) {
             webView.destroy();

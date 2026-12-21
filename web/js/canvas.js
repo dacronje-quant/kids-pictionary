@@ -1,167 +1,135 @@
+/* The drawing board.
+   Two canvases: the visible page, and `base`, the page as of the last finished stroke.
+   Each stroke tracks the rectangle it touched, so undo and pen-up only ever copy
+   that rectangle instead of reading back the whole tablet screen. */
 (function () {
   const PALETTE = [
-    { name: 'Berry Red', hex: '#F43F5E' },
-    { name: 'Tangerine', hex: '#FB7A26' },
-    { name: 'Sunbeam',   hex: '#FACC15' },
-    { name: 'Lime',      hex: '#84CC16' },
-    { name: 'Emerald',   hex: '#10B981' },
-    { name: 'Aqua Sky',  hex: '#38BDF8' },
-    { name: 'Cobalt',    hex: '#3B82F6' },
-    { name: 'Violet',    hex: '#8B5CF6' },
-    { name: 'Bubblegum', hex: '#EC4899' },
-    { name: 'Cocoa',     hex: '#8B5A2B' },
-    { name: 'Ink',       hex: '#1E2433' },
-    { name: 'Chalk',     hex: '#FFFFFF' }
+    { name: 'Red',        hex: '#F43F4E' },
+    { name: 'Orange',     hex: '#FB7A26' },
+    { name: 'Yellow',     hex: '#FFD21F' },
+    { name: 'Light green', hex: '#8ED63A' },
+    { name: 'Green',      hex: '#14A86B' },
+    { name: 'Light blue', hex: '#45C1F7' },
+    { name: 'Blue',       hex: '#3566E8' },
+    { name: 'Purple',     hex: '#8B55E8' },
+    { name: 'Pink',       hex: '#FF6DB4' },
+    { name: 'Brown',      hex: '#8B5A2B' },
+    { name: 'Black',      hex: '#1E2433' },
+    { name: 'White',      hex: '#FFFFFF' }
   ];
+  const BRUSH_SIZES = { small: 7, medium: 15, jumbo: 30 };
+  const PEN_MEMORY_MS = 1200;
 
-  const BRUSH_SIZES = {
-    small: 6,
-    medium: 14,
-    jumbo: 28
+  const newLayer = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
   };
-
-  function hexToRgbaBytes(hex) {
-    const clean = hex.replace('#', '');
-    return [
-      parseInt(clean.slice(0, 2), 16),
-      parseInt(clean.slice(2, 4), 16),
-      parseInt(clean.slice(4, 6), 16),
-      255
-    ];
-  }
-
-  function hexToRgb(hex) {
-    const clean = hex.replace('#', '');
-    return {
-      r: parseInt(clean.slice(0, 2), 16),
-      g: parseInt(clean.slice(2, 4), 16),
-      b: parseInt(clean.slice(4, 6), 16)
-    };
-  }
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
   class DrawingCanvas {
-    constructor(canvasEl, onStateChange, onFillRipple) {
-      this.canvas = canvasEl;
-      this.ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+    constructor(canvas, onStateChange, onFillRipple) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d', { alpha: false });
       this.onStateChange = onStateChange || (() => {});
       this.onFillRipple = onFillRipple || (() => {});
-
-      this.tool = 'brush'; // 'brush' | 'glow' | 'rainbow' | 'fill' | 'eraser'
+      this.tool = 'brush'; // brush | rainbow | glow | fill | eraser
       this.color = '#1E2433';
       this.brushSizeKey = 'medium';
-      this.palmGuard = false;
-
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.penOnly = false;
       this.cssWidth = 0;
       this.cssHeight = 0;
-
+      this.dpr = 1;
       this.drawing = false;
-      this.activePointerId = null;
-      this.lastPoint = null;
-      this.lastMid = null;
-      this.smoothWidth = BRUSH_SIZES.medium;
+      this.pointerId = null;
+      this.lastPenAt = -Infinity;
       this.hue = 0;
-      this.strokeCount = 0;
-      this.strokePoints = [];
-      this.strokeBaseCanvas = null;
       this.undoStack = [];
       this.redoStack = [];
-      this.maxUndo = 30;
+      this.maxUndo = 40;
       this.historyBudget = 64 * 1024 * 1024;
-      this.previousPixels = null;
-      this.pendingTempErase = false;
-
       this.bindEvents();
-      this.resize(false);
+      this.newPage();
     }
 
-    static get PALETTE() {
-      return PALETTE;
-    }
-
-    static get BRUSH_SIZES() {
-      return BRUSH_SIZES;
-    }
+    static get PALETTE() { return PALETTE; }
+    static get BRUSH_SIZES() { return BRUSH_SIZES; }
 
     bindEvents() {
-      this.handlePointerDown = this.onPointerDown.bind(this);
-      this.handlePointerMove = this.onPointerMove.bind(this);
-      this.handlePointerUp = this.onPointerUp.bind(this);
-
-      this.canvas.addEventListener('pointerdown', this.handlePointerDown);
-      window.addEventListener('pointermove', this.handlePointerMove);
-      window.addEventListener('pointerup', this.handlePointerUp);
-      window.addEventListener('pointercancel', this.handlePointerUp);
-      this.canvas.addEventListener('lostpointercapture', this.handlePointerUp);
-      this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-      if (window.ResizeObserver) {
-        this.ro = new ResizeObserver(() => this.resize(true));
-        this.ro.observe(this.canvas.parentElement || this.canvas);
-      }
-      window.addEventListener('resize', () => this.resize(true));
+      const c = this.canvas;
+      c.addEventListener('pointerdown', (ev) => this.onPointerDown(ev));
+      window.addEventListener('pointermove', (ev) => this.onPointerMove(ev));
+      window.addEventListener('pointerup', (ev) => this.onPointerUp(ev));
+      window.addEventListener('pointercancel', (ev) => this.onPointerCancel(ev));
+      c.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      c.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false });
+      const refit = () => this.fit();
+      if (window.ResizeObserver) new ResizeObserver(refit).observe(c.parentElement);
+      window.addEventListener('resize', refit);
     }
 
-    resize(preserveContent = true) {
-      const parent = this.canvas.parentElement;
-      if (!parent) return;
-      // Layout size is independent of the screen transition's CSS transform.
-      const w = parent.clientWidth;
-      const h = parent.clientHeight;
+    get isEmpty() { return !this.undoStack.length && !this.redoStack.length && !this.drawing; }
+
+    /* A drawing keeps its own page size. If the window changes shape, the page is
+       scaled to fit, so nothing is stretched, blurred or lost, and undo still works. */
+    fit() {
+      const stage = this.canvas.parentElement;
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
       if (w < 20 || h < 20) return;
+      if (this.isEmpty && (w !== this.cssWidth || h !== this.cssHeight)) this.newPage();
+      if (!this.cssWidth) return;
+      const scale = Math.min(w / this.cssWidth, h / this.cssHeight);
+      const dw = this.cssWidth * scale;
+      const dh = this.cssHeight * scale;
+      Object.assign(this.canvas.style, {
+        width: dw + 'px', height: dh + 'px', left: (w - dw) / 2 + 'px', top: (h - dh) / 2 + 'px'
+      });
+    }
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (w === this.cssWidth && h === this.cssHeight && dpr === this.dpr) return;
-
-      this.finishStroke();
-      this.previousPixels = null;
-      let snapshot = null;
-      if (preserveContent && this.canvas.width > 0 && this.canvas.height > 0 && this.cssWidth > 0) {
-        snapshot = document.createElement('canvas');
-        snapshot.width = this.canvas.width;
-        snapshot.height = this.canvas.height;
-        snapshot.getContext('2d').drawImage(this.canvas, 0, 0);
+    newPage() {
+      this.drawing = false;
+      this.pointerId = null;
+      this.undoStack = [];
+      this.redoStack = [];
+      const stage = this.canvas.parentElement;
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      if (w >= 20 && h >= 20) {
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.cssWidth = w;
+        this.cssHeight = h;
+        const pw = Math.round(w * this.dpr);
+        const ph = Math.round(h * this.dpr);
+        if (this.canvas.width !== pw || this.canvas.height !== ph || !this.base) {
+          this.canvas.width = pw;
+          this.canvas.height = ph;
+          this.base = newLayer(pw, ph);
+          this.baseCtx = this.base.getContext('2d', { alpha: false });
+          this.glow = null;
+        }
+        Object.assign(this.canvas.style, { width: w + 'px', height: h + 'px', left: 0, top: 0 });
       }
-
-      this.cssWidth = w;
-      this.cssHeight = h;
-      this.dpr = dpr;
-      this.canvas.width = Math.max(1, Math.round(w * dpr));
-      this.canvas.height = Math.max(1, Math.round(h * dpr));
-      this.canvas.style.width = w + 'px';
-      this.canvas.style.height = h + 'px';
-
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.ctx.fillStyle = '#FFFFFF';
-      this.ctx.fillRect(0, 0, w, h);
-
-      if (snapshot) {
-        this.ctx.drawImage(snapshot, 0, 0, w, h);
-        this.undoStack = [];
-        this.redoStack = [];
-      }
+      this.whiten(this.ctx);
+      if (this.baseCtx) this.whiten(this.baseCtx);
+      this.dirty = null;
       this.emitState();
+    }
+
+    whiten(ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     }
 
     resetBlank() {
-      this.finishStroke();
-      this.previousPixels = null;
       this.tool = 'brush';
       this.color = '#1E2433';
       this.brushSizeKey = 'medium';
-      this.palmGuard = false;
-      this.undoStack = [];
-      this.redoStack = [];
-      this.strokeCount = 0;
+      this.penOnly = false;
       this.hue = 0;
-      if (this.cssWidth < 20 || this.cssHeight < 20) {
-        this.resize(false);
-      } else {
-        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        this.ctx.fillStyle = '#FFFFFF';
-        this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
-      }
-      this.emitState();
+      this.newPage();
     }
 
     setTool(tool) {
@@ -173,510 +141,381 @@
     setColor(hex) {
       this.finishStroke();
       this.color = hex;
-      if (this.tool === 'eraser' || this.tool === 'rainbow') {
-        this.tool = 'brush';
-      }
+      if (this.tool === 'eraser' || this.tool === 'rainbow') this.tool = 'brush';
       this.emitState();
     }
 
     setBrushSize(key) {
+      if (!BRUSH_SIZES[key]) return;
       this.finishStroke();
-      if (BRUSH_SIZES[key]) {
-        this.brushSizeKey = key;
-        if (this.tool === 'fill') this.tool = 'brush';
-        this.smoothWidth = BRUSH_SIZES[key];
-        this.emitState();
-      }
-    }
-
-    setPalmGuard(enabled) {
-      this.palmGuard = !!enabled;
+      this.brushSizeKey = key;
+      if (this.tool === 'fill') this.tool = 'brush';
       this.emitState();
     }
 
-    togglePalmGuard() {
+    togglePenOnly() {
       this.finishStroke();
-      this.palmGuard = !this.palmGuard;
+      this.penOnly = !this.penOnly;
       this.emitState();
-      return this.palmGuard;
+      return this.penOnly;
     }
 
-    beginChange() {
-      if (!this.previousPixels) {
-        this.previousPixels = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
-      }
+    // ---------- history ----------
+    touch(x0, y0, x1, y1, pad) {
+      const d = this.dpr;
+      const box = [Math.floor((x0 - pad) * d) - 2, Math.floor((y0 - pad) * d) - 2,
+        Math.ceil((x1 + pad) * d) + 2, Math.ceil((y1 + pad) * d) + 2];
+      this.dirty = this.dirty
+        ? [Math.min(this.dirty[0], box[0]), Math.min(this.dirty[1], box[1]),
+          Math.max(this.dirty[2], box[2]), Math.max(this.dirty[3], box[3])]
+        : box;
     }
 
-    commitChange() {
-      // Only retain the affected rectangle. Thirty full Tab S9 frames cost over 300 MiB.
-      const { width, height } = this.canvas;
-      const before = this.previousPixels;
-      const after = this.ctx.getImageData(0, 0, width, height);
-      this.previousPixels = after;
-      const oldPixels = new Uint32Array(before.data.buffer);
-      const newPixels = new Uint32Array(after.data.buffer);
-      let left = width, top = height, right = -1, bottom = -1;
-      for (let y = 0; y < height; y++) {
-        const row = y * width;
-        let x = 0;
-        while (x < width && oldPixels[row + x] === newPixels[row + x]) x++;
-        if (x === width) continue;
-        left = Math.min(left, x);
-        top = Math.min(top, y);
-        bottom = y;
-        x = width - 1;
-        while (x > right && oldPixels[row + x] === newPixels[row + x]) x--;
-        right = Math.max(right, x);
-      }
-      if (right < 0) return; // An unchanged fill or clear must not discard redo.
+    clipped(box) {
+      const x = Math.max(0, box[0]);
+      const y = Math.max(0, box[1]);
+      return { x, y, w: Math.min(this.canvas.width, box[2]) - x, h: Math.min(this.canvas.height, box[3]) - y };
+    }
 
-      const w = right - left + 1, h = bottom - top + 1;
-      let pixels = before;
-      if (w !== width || h !== height) {
-        pixels = this.ctx.createImageData(w, h);
-        const patch = new Uint32Array(pixels.data.buffer);
-        for (let y = 0; y < h; y++) {
-          const i = (top + y) * width + left;
-          patch.set(oldPixels.subarray(i, i + w), y * w);
-        }
-      }
+    copy(source, { x, y, w, h }) {
+      const patch = newLayer(w, h);
+      patch.getContext('2d', { alpha: false }).drawImage(source, x, y, w, h, 0, 0, w, h);
+      return { x, y, w, h, patch };
+    }
+
+    commit() {
+      const box = this.dirty && this.clipped(this.dirty);
+      this.dirty = null;
+      if (!box || box.w <= 0 || box.h <= 0) return;
+      this.undoStack.push(this.copy(this.base, box));
       this.redoStack = [];
-      this.undoStack.push({ left, top, pixels });
-      let bytes = this.undoStack.reduce((sum, entry) => sum + entry.pixels.data.byteLength, 0);
-      while (this.undoStack.length > 1 &&
-             (bytes > this.historyBudget || this.undoStack.length > this.maxUndo)) {
-        bytes -= this.undoStack.shift().pixels.data.byteLength;
+      this.baseCtx.drawImage(this.canvas, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+      const size = (e) => e.w * e.h * 4;
+      let bytes = this.undoStack.reduce((sum, e) => sum + size(e), 0);
+      while (this.undoStack.length > 1 && (bytes > this.historyBudget || this.undoStack.length > this.maxUndo)) {
+        bytes -= size(this.undoStack.shift());
       }
       this.emitState();
     }
 
-    swapChange(source, target) {
-      if (!source.length) return false;
-      const { left, top, pixels } = source.pop();
-      const current = this.ctx.getImageData(left, top, pixels.width, pixels.height);
-      target.push({ left, top, pixels: current });
-      this.ctx.putImageData(pixels, left, top);
-      this.previousPixels = null;
+    swap(from, to) {
+      this.finishStroke();
+      const entry = from.pop();
+      if (!entry) return false;
+      to.push(this.copy(this.base, entry));
+      for (const ctx of [this.ctx, this.baseCtx]) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(entry.patch, entry.x, entry.y);
+      }
       this.emitState();
       return true;
     }
 
-    undo() {
-      this.finishStroke();
-      return this.swapChange(this.undoStack, this.redoStack);
-    }
+    undo() { return this.swap(this.undoStack, this.redoStack); }
+    redo() { return this.swap(this.redoStack, this.undoStack); }
 
-    redo() {
-      this.finishStroke();
-      return this.swapChange(this.redoStack, this.undoStack);
+    get isBlank() {
+      const px = new Uint32Array(this.baseCtx.getImageData(0, 0, this.base.width, this.base.height).data.buffer);
+      return px.every((v) => v === 0xFFFFFFFF);
     }
 
     clear() {
       this.finishStroke();
-      this.beginChange();
-      this.ctx.fillStyle = '#FFFFFF';
-      this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
-      this.strokeCount = 0;
-      this.commitChange();
+      if (this.isBlank) return; // Nothing to clear, so keep redo.
+      this.whiten(this.ctx);
+      this.dirty = [0, 0, this.canvas.width, this.canvas.height];
+      this.commit();
     }
 
-    getCanvasPoint(ev) {
-      const rect = this.canvas.getBoundingClientRect();
+    // ---------- input ----------
+    point(ev) {
+      const r = this.canvas.getBoundingClientRect();
       return {
-        x: (ev.clientX - rect.left) * this.cssWidth / rect.width,
-        y: (ev.clientY - rect.top) * this.cssHeight / rect.height,
+        x: (ev.clientX - r.left) * this.cssWidth / r.width,
+        y: (ev.clientY - r.top) * this.cssHeight / r.height,
         pressure: typeof ev.pressure === 'number' ? ev.pressure : 0.5,
-        pointerType: ev.pointerType || 'mouse',
+        pen: ev.pointerType === 'pen',
         time: ev.timeStamp || performance.now()
       };
     }
 
-    computeTargetWidth(pt, dist, dt, isEraser) {
-      const base = BRUSH_SIZES[this.brushSizeKey] || BRUSH_SIZES.medium;
-      if (isEraser) {
-        return base * 2.2 + 12;
-      }
-      if (pt.pointerType === 'pen' && pt.pressure > 0) {
-        return Math.max(2.5, base * (0.45 + pt.pressure * 1.15));
-      }
-      // Subtle fluid velocity taper for finger/mouse markers
-      if (dt > 0 && dist > 0) {
-        const velocity = dist / Math.max(1, dt);
-        const factor = Math.max(0.76, Math.min(1.08, 1.06 - velocity * 0.14));
-        return base * factor;
-      }
-      return base;
-    }
-
-    isPenSideOrEraser(ev) {
+    // The S Pen side button works as a quick eraser.
+    penErasing(ev) {
       return ev.pointerType === 'pen' && ((ev.buttons & 34) !== 0 || ev.button === 5 || ev.button === 2);
     }
 
+    /* Palm rejection. While an S Pen is in use, resting fingers and palms are ignored.
+       Pen only mode ignores every finger. */
+    isPalm(ev) {
+      if (ev.pointerType !== 'touch') return false;
+      return this.penOnly || performance.now() - this.lastPenAt < PEN_MEMORY_MS;
+    }
+
     onPointerDown(ev) {
-      if (this.drawing) return;
-      if (this.palmGuard && ev.pointerType === 'touch') return;
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-
+      if (ev.pointerType === 'pen') this.lastPenAt = performance.now();
+      if (this.isPalm(ev)) return;
+      if (this.drawing) {
+        // A palm often lands just before the pen. Drop its mark and follow the pen.
+        if (ev.pointerType !== 'pen' || this.pointerType === 'pen') return;
+        this.cancelStroke();
+      }
       ev.preventDefault();
-      if (this.cssWidth < 20 || this.cssHeight < 20) this.resize(false);
+      if (this.cssWidth < 20) this.newPage();
+      if (this.cssWidth < 20) return;
 
-      this.pendingTempErase = this.isPenSideOrEraser(ev);
-      const effectiveTool = this.pendingTempErase ? 'eraser' : this.tool;
-      const pt = this.getCanvasPoint(ev);
-
-      this.beginChange();
-
-      if (effectiveTool === 'fill') {
-        this.floodFill(Math.floor(pt.x * this.dpr), Math.floor(pt.y * this.dpr), this.color);
-        this.onFillRipple(pt.x, pt.y, this.color);
-        this.strokeCount += 1;
-        this.commitChange();
+      const pt = this.point(ev);
+      this.activeTool = this.penErasing(ev) ? 'eraser' : this.tool;
+      if (this.activeTool === 'fill') {
+        if (this.floodFill(pt)) {
+          this.onFillRipple(ev.clientX, ev.clientY, this.color);
+          this.commit();
+        }
         return;
       }
-
       this.drawing = true;
-      this.activePointerId = ev.pointerId;
-      this.lastPoint = pt;
-      this.lastMid = pt;
-      this.smoothWidth = this.computeTargetWidth(pt, 0, 0, effectiveTool === 'eraser');
-      this.strokePoints = [pt];
-
-      if (effectiveTool === 'glow') {
-        const base = document.createElement('canvas');
-        base.width = this.canvas.width;
-        base.height = this.canvas.height;
-        base.getContext('2d').drawImage(this.canvas, 0, 0);
-        this.strokeBaseCanvas = base;
-      } else {
-        this.strokeBaseCanvas = null;
-      }
-
-      try {
-        this.canvas.setPointerCapture(ev.pointerId);
-      } catch (e) {}
-
-      this.drawDot(pt, effectiveTool);
-      this.strokeCount += 1;
+      this.pointerId = ev.pointerId;
+      this.pointerType = ev.pointerType;
+      this.startedAt = performance.now();
+      this.last = this.mid = pt;
+      this.width = this.targetWidth(pt, 0, 0);
+      this.dirty = null;
+      if (this.activeTool === 'glow') this.startGlow();
+      try { this.canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      this.dot(pt);
+      this.emitState();
     }
 
     onPointerMove(ev) {
-      if (!this.drawing || ev.pointerId !== this.activePointerId) return;
+      if (ev.pointerType === 'pen') this.lastPenAt = performance.now(); // Hovering counts too.
+      if (!this.drawing || ev.pointerId !== this.pointerId) return;
       ev.preventDefault();
-
-      const effectiveTool = (this.pendingTempErase || this.isPenSideOrEraser(ev)) ? 'eraser' : this.tool;
-      const events = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [ev];
-      const list = events && events.length > 0 ? events : [ev];
-
-      if (effectiveTool === 'glow' && this.strokeBaseCanvas) {
-        for (let i = 0; i < list.length; i++) {
-          const pt = this.getCanvasPoint(list[i]);
-          const prev = this.strokePoints[this.strokePoints.length - 1];
-          if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 1.5) {
-            this.strokePoints.push(pt);
-          }
-        }
-        this.renderSeamlessGlowStroke();
-        return;
-      }
-
-      for (let i = 0; i < list.length; i++) {
-        const pt = this.getCanvasPoint(list[i]);
-        this.drawSegment(pt, effectiveTool);
-      }
+      const list = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+      for (const e of list.length ? list : [ev]) this.segment(this.point(e));
+      if (this.activeTool === 'glow') this.paintGlow();
     }
 
     onPointerUp(ev) {
-      if (!this.drawing || ev.pointerId !== this.activePointerId) return;
-      this.finishStroke(ev.type === 'pointerup' ? this.getCanvasPoint(ev) : null);
+      if (this.drawing && ev.pointerId === this.pointerId) this.finishStroke(this.point(ev));
+    }
+
+    onPointerCancel(ev) {
+      if (!this.drawing || ev.pointerId !== this.pointerId) return;
+      // Android cancels a touch when it turns out to be a palm. Leave no mark behind.
+      if (ev.pointerType === 'touch' && (this.isPalm(ev) || performance.now() - this.startedAt < 250)) this.cancelStroke();
+      else this.finishStroke();
+    }
+
+    cancelStroke() {
+      if (!this.drawing) return;
+      this.drawing = false;
+      const box = this.dirty && this.clipped(this.dirty);
+      this.dirty = null;
+      if (!box || box.w <= 0 || box.h <= 0) return;
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.drawImage(this.base, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
     }
 
     finishStroke(end = null) {
       if (!this.drawing) return;
-      const pointerId = this.activePointerId;
-      const tool = this.pendingTempErase ? 'eraser' : this.tool;
-      if (tool === 'glow' && this.strokeBaseCanvas) {
-        const last = this.strokePoints[this.strokePoints.length - 1];
-        if (end && Math.hypot(end.x - last.x, end.y - last.y) > 0.7) {
-          this.strokePoints.push(end);
-          this.renderSeamlessGlowStroke();
-        }
-      } else {
-        // Quadratic smoothing lags by half a segment. Finish at the actual pen tip.
-        if (end) this.drawSegment(end, tool);
-        this.drawSegment(this.lastPoint, tool, true);
-      }
+      // The curve trails half a step behind the pen. Finish exactly at the tip.
+      if (end) this.segment(end);
+      this.segment(this.last, true);
+      if (this.activeTool === 'glow') this.paintGlow();
       this.drawing = false;
-      this.activePointerId = null;
-      this.lastPoint = null;
-      this.lastMid = null;
-      this.strokePoints = [];
-      this.strokeBaseCanvas = null;
-      this.pendingTempErase = false;
-      try {
-        this.canvas.releasePointerCapture(pointerId);
-      } catch (e) {}
-      this.commitChange();
+      try { this.canvas.releasePointerCapture(this.pointerId); } catch (e) {}
+      this.pointerId = null;
+      this.commit();
     }
 
-    renderSeamlessGlowStroke() {
-      const ctx = this.ctx;
-      const pts = this.strokePoints;
-      if (!this.strokeBaseCanvas || pts.length === 0) return;
+    // ---------- painting ----------
+    targetWidth(pt, dist, dt) {
+      const size = BRUSH_SIZES[this.brushSizeKey];
+      if (this.activeTool === 'eraser') return size * 2.2 + 14;
+      if (pt.pen && pt.pressure > 0) return Math.max(2.5, size * (0.35 + pt.pressure * 1.3));
+      if (dt > 0 && dist > 0) return size * Math.max(0.78, Math.min(1.08, 1.06 - (dist / dt) * 0.14));
+      return size;
+    }
 
-      const glowColor = this.color.toUpperCase() === '#FFFFFF' ? '#38BDF8' : this.color;
-      const { r, g, b } = hexToRgb(glowColor);
-      const w = BRUSH_SIZES[this.brushSizeKey] || BRUSH_SIZES.medium;
+    // Where a stroke is painted: straight on the page, or on the three glow layers.
+    targets() {
+      if (this.activeTool === 'glow') return this.glow.layers.map((l) => [l.ctx, l.scale, l.color, this.dpr / l.shrink]);
+      return [[this.ctx, 1, this.activeTool === 'eraser' ? '#FFFFFF' : this.color, this.dpr]];
+    }
 
-      // Restore clean base layer so glow alpha never double-stacks along the stroke
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.drawImage(this.strokeBaseCanvas, 0, 0);
-      ctx.restore();
+    nextHue(step) {
+      this.hue = (this.hue + step) % 360;
+      return `hsl(${this.hue.toFixed(1)} 92% 55%)`;
+    }
 
-      const tracePath = () => {
+    dot(pt) {
+      this.touch(pt.x, pt.y, pt.x, pt.y, this.width * 2);
+      for (const [ctx, scale, color, zoom] of this.targets()) {
+        ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+        ctx.fillStyle = this.activeTool === 'rainbow' ? this.nextHue(2) : color;
         ctx.beginPath();
-        if (pts.length === 1) {
-          ctx.moveTo(pts[0].x, pts[0].y);
-          ctx.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
-        } else {
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2;
-            const my = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
-          }
-          const last = pts[pts.length - 1];
-          ctx.lineTo(last.x, last.y);
-        }
-      };
-
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      // Pass 1: wide silky translucent halo with real soft shadow bloom
-      ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.72)`;
-      ctx.shadowBlur = Math.max(12, w * 1.1);
-      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.30)`;
-      ctx.lineWidth = w * 1.75;
-      tracePath();
-      ctx.stroke();
-
-      // Pass 2: rich saturated neon body
-      ctx.shadowBlur = Math.max(6, w * 0.45);
-      ctx.strokeStyle = glowColor;
-      ctx.lineWidth = w * 0.95;
-      tracePath();
-      ctx.stroke();
-
-      // Pass 3: crisp unbroken glowing white center core
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = Math.max(2.4, w * 0.38);
-      tracePath();
-      ctx.stroke();
-
-      ctx.restore();
+        ctx.arc(pt.x, pt.y, this.width * scale / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (this.activeTool === 'glow') this.paintGlow();
     }
 
-    drawDot(pt, effectiveTool) {
-      if (effectiveTool === 'glow' && this.strokeBaseCanvas) {
-        this.renderSeamlessGlowStroke();
-        return;
-      }
-      const ctx = this.ctx;
-      const isEraser = effectiveTool === 'eraser';
-      const w = this.smoothWidth;
+    segment(pt, finish = false) {
+      const { last, mid } = this;
+      const dist = Math.hypot(pt.x - last.x, pt.y - last.y);
+      if (finish ? Math.hypot(last.x - mid.x, last.y - mid.y) < 0.1 : dist < 0.7) return;
+      const target = this.targetWidth(pt, dist, Math.max(1, pt.time - last.time));
+      this.width = this.width * 0.62 + target * 0.38;
+      const next = finish ? last : { x: (last.x + pt.x) / 2, y: (last.y + pt.y) / 2 };
+      this.touch(Math.min(mid.x, last.x, next.x), Math.min(mid.y, last.y, next.y),
+        Math.max(mid.x, last.x, next.x), Math.max(mid.y, last.y, next.y), this.width * 2);
 
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      let strokeColor = isEraser ? '#FFFFFF' : this.color;
-      if (effectiveTool === 'rainbow') {
-        strokeColor = `hsl(${Math.round(this.hue) % 360}, 92%, 54%)`;
-        this.hue = (this.hue + 2) % 360;
-      }
-      ctx.fillStyle = strokeColor;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, w / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    drawSegment(pt, effectiveTool, finish = false) {
-      const ctx = this.ctx;
-      const prev = this.lastPoint;
-      const midPrev = this.lastMid;
-      if (!prev || !midPrev) {
-        this.lastPoint = pt;
-        this.lastMid = pt;
-        return;
-      }
-
-      const dx = pt.x - prev.x;
-      const dy = pt.y - prev.y;
-      const dist = Math.hypot(dx, dy);
-      if (finish ? Math.hypot(prev.x - midPrev.x, prev.y - midPrev.y) < 0.1 : dist < 0.7) return;
-
-      const dt = Math.max(1, pt.time - prev.time);
-      const mid = { x: (prev.x + pt.x) / 2, y: (prev.y + pt.y) / 2 };
-      const isEraser = effectiveTool === 'eraser';
-      const targetW = this.computeTargetWidth(pt, dist, dt, isEraser);
-      this.smoothWidth = this.smoothWidth * 0.62 + targetW * 0.38;
-      const w = this.smoothWidth;
-
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      if (effectiveTool === 'rainbow') {
-        // Sub-step along the quadratic Bézier curve for a silky liquid rainbow ribbon!
-        const estLen = Math.hypot(mid.x - midPrev.x, mid.y - midPrev.y) + dist * 0.25;
-        const steps = Math.max(2, Math.ceil(estLen / 3));
-        const r = w / 2;
+      if (this.activeTool === 'rainbow') {
+        const ctx = this.ctx;
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        const steps = Math.max(2, Math.ceil((Math.hypot(next.x - mid.x, next.y - mid.y) + dist * 0.25) / 3));
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
-          const inv = 1 - t;
-          const x = inv * inv * midPrev.x + 2 * inv * t * prev.x + t * t * mid.x;
-          const y = inv * inv * midPrev.y + 2 * inv * t * prev.y + t * t * mid.y;
-          this.hue = (this.hue + 1.05) % 360;
-          ctx.fillStyle = `hsl(${this.hue.toFixed(1)}, 92%, 55%)`;
+          const u = 1 - t;
+          ctx.fillStyle = this.nextHue(1.05);
           ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.arc(u * u * mid.x + 2 * u * t * last.x + t * t * next.x,
+            u * u * mid.y + 2 * u * t * last.y + t * t * next.y, this.width / 2, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        ctx.lineWidth = w;
-        ctx.strokeStyle = isEraser ? '#FFFFFF' : this.color;
-        ctx.beginPath();
-        ctx.moveTo(midPrev.x, midPrev.y);
-        ctx.quadraticCurveTo(prev.x, prev.y, mid.x, mid.y);
-        ctx.stroke();
+        for (const [ctx, scale, color, zoom] of this.targets()) {
+          ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+          ctx.lineCap = ctx.lineJoin = 'round';
+          ctx.lineWidth = this.width * scale;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(mid.x, mid.y);
+          ctx.quadraticCurveTo(last.x, last.y, next.x, next.y);
+          ctx.stroke();
+        }
       }
-
-      ctx.restore();
-      this.lastPoint = pt;
-      this.lastMid = mid;
+      this.last = pt;
+      this.mid = next;
     }
 
-    floodFill(startX, startY, fillHex) {
-      const width = this.canvas.width;
-      const height = this.canvas.height;
-      if (startX < 0 || startY < 0 || startX >= width || startY >= height) return;
+    /* Glow: each layer is painted solid and blended once, so the light never
+       doubles up where a line crosses itself, however long the stroke gets. */
+    startGlow() {
+      const { width, height } = this.canvas;
+      const hue = this.color.toUpperCase() === '#FFFFFF' ? '#45C1F7' : this.color;
+      if (!this.glow) {
+        this.glow = {
+          // The soft halo needs no detail, so it is painted at a quarter size.
+          layers: [[3.3, 0.07, 4], [2.85, 0.08, 4], [2.4, 0.1, 4], [2, 0.13, 4], [1.65, 0.17, 4], [1.35, 0.24, 4], [0.95, 1, 1], [0.36, 1, 1]]
+            .map(([scale, alpha, shrink]) => ({
+              ctx: newLayer(Math.ceil(width / shrink), Math.ceil(height / shrink)).getContext('2d'), scale, alpha, shrink
+            }))
+        };
+      }
+      this.glow.layers.forEach((l, i, all) => {
+        l.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        l.ctx.clearRect(0, 0, l.ctx.canvas.width, l.ctx.canvas.height);
+        l.color = i === all.length - 1 ? '#FFFFFF' : hue;
+      });
+    }
 
+    paintGlow() {
+      const { x, y, w, h } = this.clipped(this.dirty);
+      if (w <= 0 || h <= 0) return;
+      const ctx = this.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(this.base, x, y, w, h, x, y, w, h);
+      for (const l of this.glow.layers) {
+        ctx.globalAlpha = l.alpha;
+        ctx.drawImage(l.ctx.canvas, x / l.shrink, y / l.shrink, w / l.shrink, h / l.shrink, x, y, w, h);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    floodFill(pt) {
+      const { width, height } = this.canvas;
+      const sx = Math.floor(pt.x * this.dpr);
+      const sy = Math.floor(pt.y * this.dpr);
+      if (sx < 0 || sy < 0 || sx >= width || sy >= height) return false;
       const img = this.ctx.getImageData(0, 0, width, height);
-      const data = img.data;
-      const [fr, fg, fb, fa] = hexToRgbaBytes(fillHex);
-
-      const startIdx = (startY * width + startX) * 4;
-      const tr = data[startIdx];
-      const tg = data[startIdx + 1];
-      const tb = data[startIdx + 2];
-      const ta = data[startIdx + 3];
-
-      if (Math.abs(tr - fr) <= 2 && Math.abs(tg - fg) <= 2 && Math.abs(tb - fb) <= 2 && Math.abs(ta - fa) <= 2) {
-        return;
-      }
-
-      const tolerance = 38;
-      const visited = new Uint8Array(width * height);
-
-      const matches = (pIdx) => {
-        const i = pIdx * 4;
-        return (
-          Math.abs(data[i] - tr) <= tolerance &&
-          Math.abs(data[i + 1] - tg) <= tolerance &&
-          Math.abs(data[i + 2] - tb) <= tolerance &&
-          Math.abs(data[i + 3] - ta) <= tolerance
-        );
+      const px = new Uint32Array(img.data.buffer);
+      const start = px[sy * width + sx];
+      const [fr, fg, fb] = rgb(this.color);
+      const paint = (255 << 24 | fb << 16 | fg << 8 | fr) >>> 0;
+      if (start === paint) return false;
+      const r0 = start & 255, g0 = start >> 8 & 255, b0 = start >> 16 & 255;
+      const TOL = 72; // Generous, so soft line edges are covered too.
+      const seen = new Uint8Array(width * height);
+      const open = (i) => {
+        if (seen[i]) return false;
+        const v = px[i];
+        return v === start || (Math.abs((v & 255) - r0) <= TOL && Math.abs((v >> 8 & 255) - g0) <= TOL &&
+          Math.abs((v >> 16 & 255) - b0) <= TOL);
       };
-
-      const stack = [startX, startY];
-      while (stack.length > 0) {
-        const y = stack.pop();
-        let x = stack.pop();
-        let pIdx = y * width + x;
-        if (visited[pIdx] || !matches(pIdx)) continue;
-
-        while (x > 0 && !visited[pIdx - 1] && matches(pIdx - 1)) {
-          x--;
-          pIdx--;
-        }
-
-        let spanUp = false;
-        let spanDown = false;
-        while (x < width && !visited[pIdx] && matches(pIdx)) {
-          visited[pIdx] = 1;
-          const i = pIdx * 4;
-          data[i] = fr;
-          data[i + 1] = fg;
-          data[i + 2] = fb;
-          data[i + 3] = fa;
-
+      let left = sx, right = sx, top = sy, bottom = sy;
+      const stack = [sy * width + sx];
+      while (stack.length) {
+        let i = stack.pop();
+        if (!open(i)) continue;
+        const row = i - i % width;
+        while (i > row && open(i - 1)) i--;
+        const y = row / width;
+        const x0 = i - row;
+        let up = false, down = false;
+        for (; i < row + width && open(i); i++) {
+          seen[i] = 1;
           if (y > 0) {
-            const upIdx = pIdx - width;
-            if (!visited[upIdx] && matches(upIdx)) {
-              if (!spanUp) {
-                stack.push(x, y - 1);
-                spanUp = true;
-              }
-            } else {
-              spanUp = false;
-            }
+            const o = open(i - width);
+            if (o && !up) stack.push(i - width);
+            up = o;
           }
-
           if (y < height - 1) {
-            const downIdx = pIdx + width;
-            if (!visited[downIdx] && matches(downIdx)) {
-              if (!spanDown) {
-                stack.push(x, y + 1);
-                spanDown = true;
-              }
-            } else {
-              spanDown = false;
-            }
+            const o = open(i + width);
+            if (o && !down) stack.push(i + width);
+            down = o;
           }
-
-          x++;
-          pIdx++;
+        }
+        left = Math.min(left, x0);
+        right = Math.max(right, i - row - 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      // Grow by one pixel so no pale rim is left beside the outline.
+      left = Math.max(0, left - 1);
+      top = Math.max(0, top - 1);
+      right = Math.min(width - 1, right + 1);
+      bottom = Math.min(height - 1, bottom + 1);
+      for (let y = top; y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const i = y * width + x;
+          if (seen[i] || (x > 0 && seen[i - 1]) || (x < width - 1 && seen[i + 1]) ||
+              (y > 0 && seen[i - width]) || (y < height - 1 && seen[i + width])) px[i] = paint;
         }
       }
-
-      this.ctx.putImageData(img, 0, 0);
+      this.ctx.putImageData(img, 0, 0, left, top, right - left + 1, bottom - top + 1);
+      this.dirty = [left, top, right + 1, bottom + 1];
+      return true;
     }
 
-    exportThumbnail(maxW = 540) {
-      if (this.canvas.width === 0 || this.canvas.height === 0) return '';
-      const scale = Math.min(1, maxW / Math.max(1, this.cssWidth || this.canvas.width));
-      const tw = Math.max(1, Math.round((this.cssWidth || this.canvas.width) * scale));
-      const th = Math.max(1, Math.round((this.cssHeight || this.canvas.height) * scale));
-      const out = document.createElement('canvas');
-      out.width = tw;
-      out.height = th;
-      const octx = out.getContext('2d');
-      octx.fillStyle = '#FFFFFF';
-      octx.fillRect(0, 0, tw, th);
-      octx.drawImage(this.canvas, 0, 0, tw, th);
+    exportPicture(maxW = 1000) {
+      this.finishStroke();
+      const scale = Math.min(1, maxW / this.canvas.width);
+      const out = newLayer(Math.round(this.canvas.width * scale), Math.round(this.canvas.height * scale));
+      const ctx = out.getContext('2d', { alpha: false });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.canvas, 0, 0, out.width, out.height);
       return out.toDataURL('image/png');
     }
 
     getState() {
       return {
-        tool: this.tool,
-        color: this.color,
-        brushSizeKey: this.brushSizeKey,
-        palmGuard: this.palmGuard,
-        canUndo: this.undoStack.length > 0,
-        canRedo: this.redoStack.length > 0,
-        strokeCount: this.strokeCount
+        tool: this.tool, color: this.color, brushSizeKey: this.brushSizeKey, penOnly: this.penOnly,
+        canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0
       };
     }
 
-    emitState() {
-      this.onStateChange(this.getState());
-    }
+    emitState() { this.onStateChange(this.getState()); }
   }
 
   window.DrawingCanvas = DrawingCanvas;

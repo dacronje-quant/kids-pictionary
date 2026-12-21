@@ -1,0 +1,44 @@
+# Changelog
+
+## 2.0.0
+
+### Play
+- One simple path for every game: choose animals, see whose turn it is, pick a picture, draw, tap **Got it!**, tap who guessed.
+- Gold stars in quick games: one for the guesser, one for the artist. They can be switched off.
+- **Who guessed it?** shows large animals and leaves out the artist. The choice can be corrected afterwards and the stars move with it.
+- Flying stars, an animated +1, a scoreboard of faces and stars, a rising winners' podium with shared places, and a ribbon for everyone.
+- Everyone's drawings hang on a washing line at the end of every game.
+- A turn can be skipped. Skipping, leaving and wiping the page all ask first, and double taps no longer run through screens.
+- Spoken instructions with the tablet's own offline voice. They never say the secret.
+
+### Pictures
+- 235 illustrated clues, up from 84, in 11 packs, including dinosaurs, vehicles, space, sports and easy shapes.
+- Three levels for ages 4–5, 6–7 and 8–10.
+- Shown clues are remembered between games, so none comes back until its set is used up.
+
+### Look and sound
+- Twelve redrawn animals with moods, poses and team shirts.
+- One storybook world on every screen, with a new icon, splash and loading screen.
+- New xylophone style sounds, and switches for sound, voice and animation.
+
+### Drawing board
+- More room to draw, large crayons down the side, and rarely used tools under **More**.
+- Undo, redo and pen-up copy only the part that changed, and glow no longer slows down on long lines.
+- Resting palms are ignored while the S Pen is in use. A palm that lands first is wiped away when the pen arrives.
+- Paint meets the outline without a pale rim.
+- Resizing the window keeps the drawing's shape and its undo history.
+
+### Android
+- Doodle Party and Doodle Party Play now build from the same source on `main`, with their application IDs unchanged.
+- Targets Android 16. Version code 6.
+- Drawing near the edge no longer triggers the Back gesture.
+- The build never creates a signing key, and publishing checks the certificate of both apps.
+
+## 1.3.0
+Illustrated quick play, picture instructions and a shared gallery.
+
+## 1.2.0
+Free Draw, ocean clues, fair ties and a permanent signing key.
+
+## 1.1.0
+First public release.
