@@ -43,3 +43,7 @@ gradle -p android lintRelease
 For a local build, the script reuses `android/signing.properties` or accepts an absolute `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. A clean development checkout creates a separate key with a random password. Back up both `android/keystore/doodle-party-release.jks` and `android/signing.properties` privately. Never commit or publish them.
 
 An update to v1.2.0 needs the same private signing key, a higher version code and the same application ID. Update the version in `android/app/build.gradle.kts`. Before publishing, compare the certificate SHA-256 from `apksigner verify --print-certs` with `android/release-cert.sha256`.
+
+To publish an offline-signed APK, update the APK, checksum and notes in `release/` with the matching source on `main`. GitHub Actions checks the certificate, checksum, application ID, version format and bundled HTML, then publishes the matching release.
+
+For automatic publication from a matching `v*` tag, configure the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD` using the release key. The workflow checks the certificate and tag. Without the keystore it produces an unsigned artifact for local signing and skips publication.
