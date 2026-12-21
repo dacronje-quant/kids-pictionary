@@ -32,13 +32,14 @@
 - Doodle Party and Doodle Party Play now build from the same source on `main`, with their application IDs unchanged.
 - Targets Android 16. Version code 6.
 - Drawing near the edge no longer triggers the Back gesture.
+- **New signing key.** Versions before 2.0.0 must be uninstalled once. Later updates install normally.
 - The build never creates a signing key, and publishing checks the certificate of both apps.
 
 ## 1.3.0
 Illustrated quick play, picture instructions and a shared gallery.
 
 ## 1.2.0
-Free Draw, ocean clues, fair ties and a permanent signing key.
+Free Draw, ocean clues, fair ties and a new signing key.
 
 ## 1.1.0
 First public release.

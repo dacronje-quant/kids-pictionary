@@ -16,7 +16,7 @@ for pair in "Doodle-Party-v:com.dacronje.kidspictionary" "Doodle-Party-Play-v:co
   apk="${apks[0]}"
   grep -qF "$(basename "$apk")" "$DIR/SHA256SUMS" || fail "$(basename "$apk") is not in SHA256SUMS"
 
-  # The same certificate as every release since v1.2.0. Anything else cannot update an installed game.
+  # The same certificate as every release since v2.0.0. Anything else cannot update an installed game.
   cert="$("$TOOLS/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print $NF}')"
   [[ "$cert" == "$(cat android/release-cert.sha256)" ]] || fail "$(basename "$apk") is signed with a different key ($cert)"
 

@@ -8,13 +8,9 @@ An offline drawing and guessing game for 2–6 children, with a Free Draw page f
 
 Signed APKs are on the [Releases page](https://github.com/dacronje-quant/kids-pictionary/releases). There are two editions of the same game:
 
-| On the tablet now | Install |
-| --- | --- |
-| **Doodle Party Play** | `Doodle-Party-Play-v…apk` |
-| **Doodle Party** v1.2.0 or v1.3.0 | `Doodle-Party-v…apk` |
-| Neither | `Doodle-Party-Play-v…apk` |
+Install `Doodle-Party-Play-v…apk`, unless you prefer the plain Doodle Party name. You only need one.
 
-Each APK updates only its own app and keeps the names and settings saved there. Doodle Party v1.1.0 used a temporary signing key, so Android cannot update it. Install Doodle Party Play next to it instead.
+**Version 2.0.0 uses a new signing key**, because the old one was lost. Android cannot update an older copy with it. Uninstall the old Doodle Party or Doodle Party Play once, then install 2.0.0. Uninstalling clears saved names and settings. Updates after 2.0.0 install normally.
 
 On the tablet, open **My Files → Downloads**, tap the APK, then **Install** or **Update**. If Android asks, allow My Files to install apps. Android 8.0 or later is needed.
 
@@ -77,7 +73,7 @@ The tests need [Playwright for Python](https://playwright.dev/python/) with Chro
 
 ## Signing updates
 
-Both apps must be signed with the same private key as v1.2.0, v1.3.0 and Doodle Party Play 1.3.0. The SHA-256 of its certificate is in `android/release-cert.sha256`. An APK signed with any other key cannot update an installed app, so the build never creates a key and the release checks reject one that does not match.
+Both apps must be signed with the same private key as v2.0.0. Versions before 2.0.0 used other keys. The SHA-256 of its certificate is in `android/release-cert.sha256`. An APK signed with any other key cannot update an installed app, so the build never creates a key and the release checks reject one that does not match.
 
 Never commit the key or its password. Keep a private backup of `doodle-party-release.jks` and `signing.properties`: if both are lost, no further update is possible.
 

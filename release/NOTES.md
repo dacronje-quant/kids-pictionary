@@ -12,11 +12,10 @@ A brighter, simpler game that children can run themselves.
 
 ![Home screen](https://raw.githubusercontent.com/dacronje-quant/kids-pictionary/v2.0.0/docs/home.jpg)
 
-## Which file to install
+## Installing
 
-- **Doodle Party Play is on the tablet, or neither app is:** `Doodle-Party-Play-v2.0.0.apk`
-- **Doodle Party v1.2.0 or v1.3.0 is on the tablet:** `Doodle-Party-v2.0.0.apk`
+**Uninstall any older Doodle Party or Doodle Party Play first.** The old signing key was lost, so 2.0.0 uses a new one and Android cannot update the older apps. Uninstalling clears saved names and settings. This is needed once: later updates will install normally.
 
-Open the file in **My Files → Downloads** and tap **Update** or **Install**. Names and settings are kept. Doodle Party v1.1.0 cannot be updated because it was signed with a temporary key, so install Doodle Party Play next to it.
+Then download **`Doodle-Party-Play-v2.0.0.apk`**, open it in **My Files → Downloads** and tap **Install**. `Doodle-Party-v2.0.0.apk` is the same game under the original app name. You only need one.
 
 Needs Android 8.0 or later. No ads, accounts, tracking or internet permission. `SHA256SUMS` lists the checksum of both files.
