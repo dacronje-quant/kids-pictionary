@@ -7,9 +7,9 @@ const rootDir = path.resolve(__dirname, '..');
 const webDir = path.join(rootDir, 'web');
 
 const htmlPath = path.join(webDir, 'index.html');
-const cssFiles = ['styles.css', 'party.css'];
+const cssFiles = ['styles.css'];
 const fontsDir = path.join(webDir, 'assets', 'fonts');
-const jsFiles = ['avatars.js', 'words.js', 'audio.js', 'canvas.js', 'app.js'];
+const jsFiles = ['avatars.js', 'words.js', 'pictures.js', 'audio.js', 'effects.js', 'canvas.js', 'app.js'];
 
 // Embed variable WOFF2 rounded fonts inline so 100% offline WebView renders crisp typography
 const fontSpecs = [

@@ -1,231 +1,207 @@
+/* The Doodle Party animals. One rig draws every animal, so each has the same
+   moods and poses and always looks like it belongs to the same storybook. */
 (function () {
   window.PLAYER_COLORS = [
-    { id: 'coral',  name: 'Coral',  hex: '#FF6B6B', dark: '#D64545', soft: '#FFE8E8' },
-    { id: 'sky',    name: 'Sky',    hex: '#38BDF8', dark: '#0284C7', soft: '#E0F2FE' },
-    { id: 'mint',   name: 'Mint',   hex: '#34D399', dark: '#059669', soft: '#D1FAE5' },
-    { id: 'sunny',  name: 'Sunny',  hex: '#FBBF24', dark: '#D97706', soft: '#FEF3C7' },
-    { id: 'grape',  name: 'Grape',  hex: '#A78BFA', dark: '#7C3AED', soft: '#EDE9FE' },
-    { id: 'peach',  name: 'Peach',  hex: '#FB923C', dark: '#EA580C', soft: '#FFEDD5' },
-    { id: 'berry',  name: 'Berry',  hex: '#F472B6', dark: '#DB2777', soft: '#FCE7F3' },
-    { id: 'teal',   name: 'Teal',   hex: '#2DD4BF', dark: '#0D9488', soft: '#CCFBF1' }
+    { id: 'coral',  name: 'Coral',  hex: '#FF6B6B', dark: '#C93A45', soft: '#FFE1DF' },
+    { id: 'sky',    name: 'Sky',    hex: '#3FB4F4', dark: '#0B73B3', soft: '#D9F0FF' },
+    { id: 'mint',   name: 'Mint',   hex: '#35CB92', dark: '#0B7F58', soft: '#D3F7E5' },
+    { id: 'sunny',  name: 'Sunny',  hex: '#FFC02E', dark: '#A86A00', soft: '#FFF0C4' },
+    { id: 'grape',  name: 'Grape',  hex: '#9F7BF2', dark: '#6A3FCB', soft: '#EAE1FF' },
+    { id: 'peach',  name: 'Peach',  hex: '#FF9142', dark: '#C25510', soft: '#FFE6D0' },
+    { id: 'berry',  name: 'Berry',  hex: '#F46BB3', dark: '#BE2B7C', soft: '#FFDDEF' },
+    { id: 'teal',   name: 'Teal',   hex: '#27C6BC', dark: '#0B7F7A', soft: '#CDF5F1' }
   ];
 
-  window.AVATARS = [
-    {
-      id: 'cat',
-      defaultName: 'Kitty',
-      colorId: 'coral',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M22 46 L16 18 L40 31 Z" fill="#FFB86C" stroke="#5A3921" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M78 46 L84 18 L60 31 Z" fill="#FFB86C" stroke="#5A3921" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M25 40 L21 24 L35 32 Z" fill="#FF9EB5"/>
-        <path d="M75 40 L79 24 L65 32 Z" fill="#FF9EB5"/>
-        <ellipse cx="50" cy="56" rx="31" ry="27" fill="#FFD19B" stroke="#5A3921" stroke-width="3.5"/>
-        <path d="M44 30 L47 41 M50 29 L50 40 M56 30 L53 41" stroke="#D97B30" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="38" cy="54" r="4.5" fill="#3B2416"/><circle cx="39.5" cy="52.3" r="1.6" fill="#FFF"/>
-        <circle cx="62" cy="54" r="4.5" fill="#3B2416"/><circle cx="63.5" cy="52.3" r="1.6" fill="#FFF"/>
-        <ellipse cx="29" cy="63" rx="6" ry="3.5" fill="#FF9EB5" opacity="0.7"/>
-        <ellipse cx="71" cy="63" rx="6" ry="3.5" fill="#FF9EB5" opacity="0.7"/>
-        <path d="M45 61 L55 61 L50 67 Z" fill="#FF6B8B" stroke="#5A3921" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M50 67 Q45 73 41 69 M50 67 Q55 73 59 69" fill="none" stroke="#5A3921" stroke-width="3" stroke-linecap="round"/>
-        <path d="M12 58 L27 60 M13 66 L27 64 M88 58 L73 60 M87 66 L73 64" stroke="#5A3921" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>`
+  const INK = '#4A2C4D';
+  const MOUTH = '#7A2340';
+  const PINK = '#FF9DAE';
+  const flip = (body) => `<g transform="matrix(-1 0 0 1 240 0)">${body}</g>`;
+  const both = (body) => body + flip(body);
+  const bare = (body) => `<g stroke="none">${body}</g>`;
+
+  const pinkNose = `<path d="M111 113Q120 108 129 113Q128 121 120 124Q112 121 111 113Z" fill="#FF7F92" stroke-width="4"/>`;
+  const darkNose = `<path d="M107 112Q120 103 133 112Q132 123 120 125Q108 123 107 112Z" fill="#4A2C4D" stroke="none"/><ellipse cx="115" cy="112" rx="4" ry="2.4" fill="#fff" stroke="none" opacity=".75"/>`;
+  const nostrils = `<g fill="${INK}" stroke="none"><ellipse cx="110" cy="117" rx="3.4" ry="4.4"/><ellipse cx="130" cy="117" rx="3.4" ry="4.4"/></g>`;
+
+  /* back: behind the head. marks: painted on the face. front: over the outline. */
+  const SPECIES = {
+    cat: {
+      name: 'Kitty', color: 'coral', fur: '#FFB04D', light: '#FFF1D6',
+      back: both(`<path d="M64 92L60 34Q61 21 73 28L114 58" fill="#FFB04D"/>${bare(`<path d="M74 72L73 45L95 60Z" fill="${PINK}"/>`)}`),
+      marks: bare('<path d="M84 137Q90 115 120 118Q150 115 156 137Q146 164 120 164Q94 164 84 137Z" fill="#FFF1D6"/>') +
+        '<path d="M120 57V76M103 59L107 74M137 59L133 74" stroke="#E9782F" stroke-width="8"/>',
+      front: both('<path d="M66 119L40 115M67 130L43 136" fill="none" stroke-width="4"/>'),
+      nose: pinkNose,
+      tail: '<path d="M158 246Q212 254 206 200" fill="none" stroke-width="26"/><path d="M158 246Q212 254 206 200" fill="none" stroke="#FFB04D" stroke-width="14"/>'
     },
-    {
-      id: 'dog',
-      defaultName: 'Puppy',
-      colorId: 'sky',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <ellipse cx="20" cy="53" rx="11" ry="20" transform="rotate(14 20 53)" fill="#9E6B43" stroke="#4D2F18" stroke-width="3.5"/>
-        <ellipse cx="80" cy="53" rx="11" ry="20" transform="rotate(-14 80 53)" fill="#9E6B43" stroke="#4D2F18" stroke-width="3.5"/>
-        <ellipse cx="50" cy="55" rx="30" ry="28" fill="#D4A373" stroke="#4D2F18" stroke-width="3.5"/>
-        <ellipse cx="50" cy="65" rx="17" ry="13" fill="#FAEDCD"/>
-        <circle cx="38" cy="49" r="4.8" fill="#2D1B10"/><circle cx="39.5" cy="47.2" r="1.7" fill="#FFF"/>
-        <circle cx="62" cy="49" r="4.8" fill="#2D1B10"/><circle cx="63.5" cy="47.2" r="1.7" fill="#FFF"/>
-        <ellipse cx="62" cy="42" rx="11" ry="9" fill="#9E6B43" opacity="0.35"/>
-        <ellipse cx="50" cy="59" rx="6.5" ry="4.5" fill="#3B2416"/>
-        <ellipse cx="48" cy="57.5" rx="2" ry="1" fill="#FFF" opacity="0.7"/>
-        <path d="M50 63.5 L50 68 Q43 73 40 69 M50 68 Q57 73 60 69" fill="none" stroke="#4D2F18" stroke-width="3" stroke-linecap="round"/>
-        <path d="M46 70 Q50 80 54 70 Z" fill="#FF7A99" stroke="#4D2F18" stroke-width="2" stroke-linejoin="round"/>
-      </svg>`
+    dog: {
+      name: 'Puppy', color: 'sky', fur: '#EDB981', light: '#FFF3DF',
+      marks: bare('<ellipse cx="146" cy="99" rx="23" ry="26" fill="#C98A54"/><ellipse cx="120" cy="136" rx="34" ry="27" fill="#FFF3DF"/>'),
+      front: both('<path d="M80 60Q36 50 34 104Q33 150 57 148Q80 140 74 98Q73 78 80 60Z" fill="#A9693E"/>'),
+      nose: darkNose,
+      tail: '<path d="M160 244Q200 240 202 206" fill="none" stroke-width="26"/><path d="M160 244Q200 240 202 206" fill="none" stroke="#EDB981" stroke-width="14"/>'
     },
-    {
-      id: 'bunny',
-      defaultName: 'Bunny',
-      colorId: 'berry',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <ellipse cx="36" cy="24" rx="9" ry="20" transform="rotate(-10 36 24)" fill="#FFF5F7" stroke="#6D435A" stroke-width="3.5"/>
-        <ellipse cx="36" cy="26" rx="4.8" ry="13" transform="rotate(-10 36 26)" fill="#FFB3C6"/>
-        <ellipse cx="64" cy="24" rx="9" ry="20" transform="rotate(10 64 24)" fill="#FFF5F7" stroke="#6D435A" stroke-width="3.5"/>
-        <ellipse cx="64" cy="26" rx="4.8" ry="13" transform="rotate(10 64 26)" fill="#FFB3C6"/>
-        <ellipse cx="50" cy="60" rx="30" ry="26" fill="#FFF5F7" stroke="#6D435A" stroke-width="3.5"/>
-        <circle cx="38" cy="56" r="4.5" fill="#3B2430"/><circle cx="39.5" cy="54.2" r="1.6" fill="#FFF"/>
-        <circle cx="62" cy="56" r="4.5" fill="#3B2430"/><circle cx="63.5" cy="54.2" r="1.6" fill="#FFF"/>
-        <ellipse cx="28" cy="64" rx="6.5" ry="4" fill="#FFB3C6" opacity="0.8"/>
-        <ellipse cx="72" cy="64" rx="6.5" ry="4" fill="#FFB3C6" opacity="0.8"/>
-        <ellipse cx="50" cy="63" rx="4.5" ry="3.2" fill="#FF7597"/>
-        <path d="M50 66.2 Q45 72 42 68 M50 66.2 Q55 72 58 68" fill="none" stroke="#6D435A" stroke-width="2.8" stroke-linecap="round"/>
-        <rect x="46.5" y="70" width="3.5" height="5" rx="1" fill="#FFF" stroke="#6D435A" stroke-width="1.5"/>
-        <rect x="50" y="70" width="3.5" height="5" rx="1" fill="#FFF" stroke="#6D435A" stroke-width="1.5"/>
-      </svg>`
+    bunny: {
+      name: 'Bunny', color: 'berry', fur: '#FFFAF6', light: '#FFFFFF',
+      back: both(`<path d="M80 74C52 22 74 -4 92 4C112 14 112 40 108 66" fill="#FFFAF6"/>${bare(`<path d="M86 60C70 28 78 12 89 16C101 22 102 42 100 60" fill="#FFB9C6"/>`)}`),
+      nose: pinkNose,
+      teeth: true,
+      tail: '<circle cx="170" cy="242" r="17" fill="#FFF"/>'
     },
-    {
-      id: 'fox',
-      defaultName: 'Foxy',
-      colorId: 'peach',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M19 52 L16 17 L44 33 Z" fill="#F97316" stroke="#6B2C0A" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M81 52 L84 17 L56 33 Z" fill="#F97316" stroke="#6B2C0A" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M22 42 L20 25 L36 34 Z" fill="#FFF4E6"/>
-        <path d="M78 42 L80 25 L64 34 Z" fill="#FFF4E6"/>
-        <path d="M18 54 Q22 30 50 30 Q78 30 82 54 Q76 76 50 83 Q24 76 18 54 Z" fill="#F97316" stroke="#6B2C0A" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M19 55 Q34 54 44 68 L50 82 Q24 76 19 55 Z" fill="#FFF7ED"/>
-        <path d="M81 55 Q66 54 56 68 L50 82 Q76 76 81 55 Z" fill="#FFF7ED"/>
-        <circle cx="37" cy="51" r="4.5" fill="#2F180A"/><circle cx="38.5" cy="49.3" r="1.6" fill="#FFF"/>
-        <circle cx="63" cy="51" r="4.5" fill="#2F180A"/><circle cx="64.5" cy="49.3" r="1.6" fill="#FFF"/>
-        <ellipse cx="50" cy="70" rx="5.5" ry="4" fill="#2F180A"/>
-        <path d="M44 76 Q50 80 56 76" fill="none" stroke="#6B2C0A" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>`
+    fox: {
+      name: 'Foxy', color: 'sunny', fur: '#FF8B3E', light: '#FFF7EC',
+      back: both(`<path d="M62 94L54 30Q55 17 68 25L114 58" fill="#FF8B3E"/>${bare('<path d="M57 50L54 30Q55 17 68 25L84 37Z" fill="#6B3550"/><path d="M70 72L71 50L92 62Z" fill="#FFF7EC"/>')}<path d="M62 94L54 30Q55 17 68 25L114 58" fill="none"/>`),
+      marks: bare('<path d="M54 106Q84 106 100 126Q110 138 120 138Q130 138 140 126Q156 106 186 106Q190 164 120 164Q50 164 54 106Z" fill="#FFF7EC"/>'),
+      nose: darkNose,
+      tail: '<path d="M156 250Q178 262 200 244Q226 218 206 182Q196 204 176 206Q154 212 156 250Z" fill="#FF8B3E"/><path d="M190 200Q202 194 206 182Q222 208 212 228Q202 208 190 200Z" fill="#FFF7EC"/>'
     },
-    {
-      id: 'bear',
-      defaultName: 'Teddy',
-      colorId: 'sunny',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="24" cy="29" r="13" fill="#B57A4A" stroke="#533219" stroke-width="3.5"/>
-        <circle cx="24" cy="29" r="7" fill="#E8C39E"/>
-        <circle cx="76" cy="29" r="13" fill="#B57A4A" stroke="#533219" stroke-width="3.5"/>
-        <circle cx="76" cy="29" r="7" fill="#E8C39E"/>
-        <ellipse cx="50" cy="57" rx="32" ry="28" fill="#B57A4A" stroke="#533219" stroke-width="3.5"/>
-        <ellipse cx="50" cy="65" rx="15" ry="12" fill="#F2D7B6"/>
-        <circle cx="37" cy="51" r="4.5" fill="#2E1A0C"/><circle cx="38.5" cy="49.3" r="1.5" fill="#FFF"/>
-        <circle cx="63" cy="51" r="4.5" fill="#2E1A0C"/><circle cx="64.5" cy="49.3" r="1.5" fill="#FFF"/>
-        <ellipse cx="26" cy="60" rx="5.5" ry="3.2" fill="#F29CB0" opacity="0.65"/>
-        <ellipse cx="74" cy="60" rx="5.5" ry="3.2" fill="#F29CB0" opacity="0.65"/>
-        <ellipse cx="50" cy="61" rx="5.8" ry="4" fill="#3B2416"/>
-        <path d="M50 65 L50 69 Q45 73 42 70 M50 69 Q55 73 58 70" fill="none" stroke="#533219" stroke-width="2.8" stroke-linecap="round"/>
-      </svg>`
+    bear: {
+      name: 'Teddy', color: 'grape', fur: '#C08555', light: '#F7DFBE',
+      back: both(`<circle cx="69" cy="64" r="24" fill="#C08555"/>${bare('<circle cx="70" cy="66" r="12" fill="#F7C9A0"/>')}`),
+      marks: bare('<ellipse cx="120" cy="134" rx="35" ry="28" fill="#F7DFBE"/>'),
+      nose: darkNose,
+      tail: '<circle cx="166" cy="244" r="13" fill="#C08555"/>'
     },
-    {
-      id: 'dino',
-      defaultName: 'Dino',
-      colorId: 'mint',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M40 28 L46 13 L53 26 L60 15 L66 30" fill="#FBBF24" stroke="#1F5137" stroke-width="3.2" stroke-linejoin="round"/>
-        <ellipse cx="50" cy="56" rx="31" ry="27" fill="#4ADE80" stroke="#1F5137" stroke-width="3.5"/>
-        <circle cx="29" cy="44" r="4.5" fill="#22C55E"/>
-        <circle cx="72" cy="48" r="5.5" fill="#22C55E"/>
-        <ellipse cx="50" cy="67" rx="22" ry="12" fill="#DCFCE7"/>
-        <circle cx="38" cy="50" r="4.8" fill="#153826"/><circle cx="39.5" cy="48.2" r="1.7" fill="#FFF"/>
-        <circle cx="62" cy="50" r="4.8" fill="#153826"/><circle cx="63.5" cy="48.2" r="1.7" fill="#FFF"/>
-        <circle cx="44" cy="62" r="2" fill="#1F5137"/>
-        <circle cx="56" cy="62" r="2" fill="#1F5137"/>
-        <path d="M35 69 Q50 79 65 69" fill="none" stroke="#1F5137" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M42 73 L45 70 L48 74 M52 74 L55 70 L58 73" fill="#FFF" stroke="#1F5137" stroke-width="1.4" stroke-linejoin="round"/>
-      </svg>`
+    dino: {
+      name: 'Dino', color: 'peach', fur: '#6DD18B', light: '#D8F7C6',
+      back: '<path d="M70 74L62 42L92 54L98 20L120 44L142 20L148 54L178 42L170 74Z" fill="#FFC53D"/>',
+      marks: bare('<path d="M78 132Q120 106 162 132Q152 164 120 164Q88 164 78 132Z" fill="#D8F7C6"/><g fill="#45B06C"><circle cx="120" cy="72" r="7"/><circle cx="101" cy="67" r="4.5"/><circle cx="139" cy="67" r="4.5"/></g>'),
+      nose: nostrils,
+      tail: '<path d="M152 226Q184 238 218 208Q216 256 158 262Z" fill="#6DD18B"/><path d="M178 230L186 212L197 222L206 206L212 214" fill="#FFC53D" stroke-width="5"/>'
     },
-    {
-      id: 'unicorn',
-      defaultName: 'Sparkle',
-      colorId: 'grape',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M50 8 L58 34 L42 34 Z" fill="#FCD34D" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M45 26 L55 23 M47 18 L54 16" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M26 42 L20 22 L38 33 Z" fill="#FFFFFF" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M74 42 L80 22 L62 33 Z" fill="#FFFFFF" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
-        <ellipse cx="50" cy="59" rx="29" ry="26" fill="#FFFFFF" stroke="#6D28D9" stroke-width="3.5"/>
-        <path d="M30 37 Q41 28 53 35 Q43 44 29 44 Z" fill="#F472B6"/>
-        <path d="M45 34 Q59 26 70 36 Q60 44 45 41 Z" fill="#38BDF8"/>
-        <path d="M36 33 Q47 26 57 33 Q50 38 36 37 Z" fill="#A78BFA"/>
-        <circle cx="38" cy="56" r="4.5" fill="#3B0764"/><circle cx="39.5" cy="54.2" r="1.7" fill="#FFF"/>
-        <circle cx="62" cy="56" r="4.5" fill="#3B0764"/><circle cx="63.5" cy="54.2" r="1.7" fill="#FFF"/>
-        <ellipse cx="29" cy="64" rx="6" ry="3.6" fill="#F9A8D4" opacity="0.8"/>
-        <ellipse cx="71" cy="64" rx="6" ry="3.6" fill="#F9A8D4" opacity="0.8"/>
-        <ellipse cx="50" cy="68" rx="13" ry="9" fill="#FCE7F3"/>
-        <circle cx="45" cy="67" r="1.8" fill="#831843"/>
-        <circle cx="55" cy="67" r="1.8" fill="#831843"/>
-        <path d="M45 73 Q50 76 55 73" fill="none" stroke="#831843" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>`
+    unicorn: {
+      name: 'Sparkle', color: 'berry', fur: '#FFFCFF', light: '#FFE3EF',
+      back: '<path d="M126 48Q70 24 46 72Q26 112 42 164Q58 184 74 160L88 74Z" fill="#B78BFA"/><path d="M118 50Q80 38 62 80Q50 112 60 148L92 92Z" fill="#FF8FC4" stroke="none"/>' +
+        '<path d="M150 66Q158 34 176 36Q186 52 172 84" fill="#FFFCFF"/><path d="M106 56L120 0L134 56Z" fill="#FFD23E"/><path d="M111 40L130 33M115 22L125 18" stroke="#E79A15" stroke-width="5"/>',
+      marks: bare('<ellipse cx="120" cy="138" rx="37" ry="25" fill="#FFE3EF"/>') ,
+      front: '<path d="M128 50Q94 40 66 84Q104 94 128 50Z" fill="#6FD3F7"/><path d="M126 50Q106 44 86 66" fill="none" stroke="#FFF" stroke-width="5"/>',
+      nose: nostrils,
+      tail: '<path d="M156 244Q184 262 206 238Q220 214 200 196Q196 224 160 222Z" fill="#B78BFA"/><path d="M164 238Q190 244 202 212" fill="none" stroke="#FF8FC4" stroke-width="8"/>'
     },
-    {
-      id: 'penguin',
-      defaultName: 'Pip',
-      colorId: 'teal',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <ellipse cx="50" cy="55" rx="30" ry="32" fill="#334155" stroke="#0F172A" stroke-width="3.5"/>
-        <path d="M27 56 Q27 36 42 36 Q48 36 50 42 Q52 36 58 36 Q73 36 73 56 Q73 82 50 83 Q27 82 27 56 Z" fill="#FFFFFF"/>
-        <circle cx="38" cy="50" r="4.8" fill="#0F172A"/><circle cx="39.5" cy="48.2" r="1.7" fill="#FFF"/>
-        <circle cx="62" cy="50" r="4.8" fill="#0F172A"/><circle cx="63.5" cy="48.2" r="1.7" fill="#FFF"/>
-        <ellipse cx="29" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.8"/>
-        <ellipse cx="71" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.8"/>
-        <path d="M41 58 Q50 53 59 58 L50 69 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M43 24 Q50 17 57 24" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
-      </svg>`
+    penguin: {
+      name: 'Pip', color: 'sky', fur: '#4A5C95', light: '#FFFFFF', feet: '#FFA42E',
+      back: '<path d="M112 56Q108 34 124 30Q120 42 134 40Q128 46 130 58Z" fill="#4A5C95"/>',
+      marks: bare('<path d="M120 76Q100 58 78 78Q58 104 78 138Q94 164 120 164Q146 164 162 138Q182 104 162 78Q140 58 120 76Z" fill="#FFF"/>'),
+      beak: '#FFA42E',
+      tail: ''
     },
-    {
-      id: 'owl',
-      defaultName: 'Hoot',
-      colorId: 'grape',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M21 36 L18 17 L39 28 Z" fill="#8B5CF6" stroke="#3B0764" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M79 36 L82 17 L61 28 Z" fill="#8B5CF6" stroke="#3B0764" stroke-width="3.5" stroke-linejoin="round"/>
-        <ellipse cx="50" cy="56" rx="31" ry="29" fill="#A78BFA" stroke="#3B0764" stroke-width="3.5"/>
-        <circle cx="36" cy="50" r="14" fill="#FFF7ED" stroke="#3B0764" stroke-width="3"/>
-        <circle cx="64" cy="50" r="14" fill="#FFF7ED" stroke="#3B0764" stroke-width="3"/>
-        <circle cx="37" cy="50" r="5.5" fill="#1E1B4B"/><circle cx="39" cy="48" r="2" fill="#FFF"/>
-        <circle cx="63" cy="50" r="5.5" fill="#1E1B4B"/><circle cx="65" cy="48" r="2" fill="#FFF"/>
-        <path d="M44 57 L56 57 L50 69 Z" fill="#FBBF24" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M38 74 Q44 79 50 74 Q56 79 62 74" fill="none" stroke="#EDE9FE" stroke-width="3" stroke-linecap="round"/>
-      </svg>`
+    owl: {
+      name: 'Hoot', color: 'teal', fur: '#B98AE0', light: '#FFF4DC', feet: '#FFB03A',
+      back: both('<path d="M62 92L52 36Q82 38 104 58" fill="#B98AE0"/>'),
+      marks: '<g fill="#FFF4DC" stroke="#8655B5" stroke-width="5"><circle cx="93" cy="106" r="29"/><circle cx="147" cy="106" r="29"/></g><path d="M108 62L120 78L132 62M112 54L120 64L128 54" fill="none" stroke="#8655B5" stroke-width="6"/>',
+      beak: '#FFB03A',
+      tail: ''
     },
-    {
-      id: 'frog',
-      defaultName: 'Hoppy',
-      colorId: 'mint',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="31" cy="34" r="13" fill="#4ADE80" stroke="#166534" stroke-width="3.5"/>
-        <circle cx="69" cy="34" r="13" fill="#4ADE80" stroke="#166534" stroke-width="3.5"/>
-        <ellipse cx="50" cy="59" rx="33" ry="25" fill="#4ADE80" stroke="#166534" stroke-width="3.5"/>
-        <ellipse cx="50" cy="67" rx="22" ry="12" fill="#DCFCE7"/>
-        <circle cx="31" cy="33" r="6.5" fill="#FFF"/><circle cx="31" cy="33" r="3.8" fill="#14532D"/><circle cx="32.5" cy="31.5" r="1.4" fill="#FFF"/>
-        <circle cx="69" cy="33" r="6.5" fill="#FFF"/><circle cx="69" cy="33" r="3.8" fill="#14532D"/><circle cx="70.5" cy="31.5" r="1.4" fill="#FFF"/>
-        <ellipse cx="26" cy="58" rx="6" ry="3.5" fill="#FF9EB5" opacity="0.8"/>
-        <ellipse cx="74" cy="58" rx="6" ry="3.5" fill="#FF9EB5" opacity="0.8"/>
-        <path d="M34 62 Q50 75 66 62" fill="none" stroke="#166534" stroke-width="3.2" stroke-linecap="round"/>
-      </svg>`
+    frog: {
+      name: 'Hoppy', color: 'mint', fur: '#86DB5C', light: '#E4FAC8',
+      eyes: [82, 158, 58],
+      marks: bare('<path d="M70 132Q120 106 170 132Q156 164 120 164Q84 164 70 132Z" fill="#E4FAC8"/>'),
+      front: both('<circle cx="82" cy="58" r="27" fill="#86DB5C"/><circle cx="82" cy="58" r="17" fill="#FFF" stroke-width="4"/>') +
+        bare('<path d="M72 82Q120 60 168 82L160 96Q120 78 80 96Z" fill="#86DB5C"/>'),
+      nose: '<g fill="#3E8A2B" stroke="none"><circle cx="111" cy="106" r="3.4"/><circle cx="129" cy="106" r="3.4"/></g>',
+      wide: true,
+      tail: ''
     },
-    {
-      id: 'panda',
-      defaultName: 'Mochi',
-      colorId: 'sky',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="24" cy="29" r="13" fill="#1E293B"/>
-        <circle cx="76" cy="29" r="13" fill="#1E293B"/>
-        <ellipse cx="50" cy="56" rx="32" ry="28" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
-        <ellipse cx="36" cy="52" rx="10" ry="12" transform="rotate(18 36 52)" fill="#1E293B"/>
-        <ellipse cx="64" cy="52" rx="10" ry="12" transform="rotate(-18 64 52)" fill="#1E293B"/>
-        <circle cx="37" cy="51" r="4.2" fill="#FFF"/><circle cx="37.5" cy="51" r="2.2" fill="#0F172A"/>
-        <circle cx="63" cy="51" r="4.2" fill="#FFF"/><circle cx="62.5" cy="51" r="2.2" fill="#0F172A"/>
-        <ellipse cx="26" cy="64" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.8"/>
-        <ellipse cx="74" cy="64" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.8"/>
-        <ellipse cx="50" cy="62" rx="5.5" ry="3.8" fill="#1E293B"/>
-        <path d="M50 65.8 L50 69 Q45 73 42 70 M50 69 Q55 73 58 70" fill="none" stroke="#1E293B" stroke-width="2.8" stroke-linecap="round"/>
-      </svg>`
+    panda: {
+      name: 'Mochi', color: 'mint', fur: '#FFFDFA', light: '#FFFFFF', feet: '#4A3B57', limb: '#4A3B57',
+      back: both('<circle cx="68" cy="62" r="24" fill="#4A3B57"/>'),
+      marks: both(bare('<ellipse cx="93" cy="107" rx="19" ry="24" transform="rotate(24 93 107)" fill="#4A3B57"/>')),
+      nose: darkNose,
+      darkEyes: true,
+      tail: ''
     },
-    {
-      id: 'lion',
-      defaultName: 'Sunny',
-      colorId: 'sunny',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M50 10 L59 19 L72 15 L75 28 L88 33 L82 46 L90 57 L79 65 L80 79 L67 79 L59 90 L50 82 L41 90 L33 79 L20 79 L21 65 L10 57 L18 46 L12 33 L25 28 L28 15 L41 19 Z" fill="#F59E0B" stroke="#78350F" stroke-width="3" stroke-linejoin="round"/>
-        <circle cx="32" cy="36" r="8" fill="#FCD34D" stroke="#78350F" stroke-width="2.5"/>
-        <circle cx="68" cy="36" r="8" fill="#FCD34D" stroke="#78350F" stroke-width="2.5"/>
-        <ellipse cx="50" cy="54" rx="24" ry="22" fill="#FDE68A" stroke="#78350F" stroke-width="3"/>
-        <circle cx="41" cy="50" r="3.8" fill="#451A03"/><circle cx="42.2" cy="48.5" r="1.4" fill="#FFF"/>
-        <circle cx="59" cy="50" r="3.8" fill="#451A03"/><circle cx="60.2" cy="48.5" r="1.4" fill="#FFF"/>
-        <path d="M45 57 L55 57 L50 63 Z" fill="#78350F"/>
-        <path d="M50 63 Q45 69 41 65 M50 63 Q55 69 59 65" fill="none" stroke="#78350F" stroke-width="2.8" stroke-linecap="round"/>
-      </svg>`
+    lion: {
+      name: 'Sunny', color: 'sunny', fur: '#FFCB5E', light: '#FFF3D3',
+      back: (() => {
+        const dots = Array.from({ length: 13 }, (_, i) => {
+          const a = i * Math.PI * 2 / 13 - Math.PI / 2;
+          return `<circle cx="${(120 + Math.cos(a) * 70).toFixed(1)}" cy="${(106 + Math.sin(a) * 62).toFixed(1)}" r="22"/>`;
+        }).join('');
+        return `<g fill="#EF7F2E">${dots}</g><g fill="#EF7F2E" stroke="none">${dots.replace(/r="22"/g, 'r="19"')}<ellipse cx="120" cy="106" rx="70" ry="62"/></g>`;
+      })() + both(`<circle cx="76" cy="60" r="16" fill="#FFCB5E"/>`),
+      marks: bare('<ellipse cx="120" cy="137" rx="33" ry="26" fill="#FFF3D3"/>'),
+      nose: '<path d="M106 111Q120 104 134 111Q132 122 120 126Q108 122 106 111Z" fill="#B4562C" stroke-width="4"/>',
+      tail: '<path d="M158 246Q208 256 206 212" fill="none" stroke-width="22"/><path d="M158 246Q208 256 206 212" fill="none" stroke="#FFCB5E" stroke-width="11"/><path d="M206 220Q186 206 200 180Q226 194 206 220Z" fill="#EF7F2E"/>'
     }
-  ];
+  };
+
+  function eyes(sp, mood) {
+    const [lx, rx, y] = sp.eyes || [96, 144, 104];
+    const ink = sp.darkEyes ? '#FFF' : '#38203A';
+    const open = (x, big) => sp.darkEyes
+      ? `<g stroke="none"><circle cx="${x}" cy="${y}" r="${big ? 13 : 11}" fill="#FFF"/><circle cx="${x}" cy="${y + 1}" r="${big ? 9.5 : 7.5}" fill="#38203A"/><circle cx="${x + 3}" cy="${y - 3}" r="3.4" fill="#FFF"/></g>`
+      : `<g stroke="none"><ellipse cx="${x}" cy="${y}" rx="${big ? 11 : 9}" ry="${big ? 14 : 12}" fill="#38203A"/><circle cx="${x + 3.4}" cy="${y - 4.6}" r="${big ? 5 : 3.9}" fill="#FFF"/><circle cx="${x - 3.4}" cy="${y + 5}" r="${big ? 2.8 : 2}" fill="#FFF"/></g>`;
+    const arc = (x, up) => `<path d="M${x - 12} ${y + (up ? 5 : -3)}Q${x} ${y + (up ? -12 : 10)} ${x + 12} ${y + (up ? 5 : -3)}" fill="none" stroke="${ink}" stroke-width="7"/>`;
+    switch (mood) {
+      case 'joy': return arc(lx, true) + arc(rx, true);
+      case 'calm': return arc(lx, false) + arc(rx, false);
+      case 'wink': return open(lx) + arc(rx, true);
+      case 'excited': return open(lx, true) + open(rx, true);
+      default: return open(lx) + open(rx);
+    }
+  }
+
+  function mouth(sp, mood) {
+    const wideOpen = mood === 'joy' || mood === 'excited' || mood === 'wink';
+    if (sp.beak) {
+      const top = `<path d="M104 121Q120 104 136 121Q128 128 120 134Q112 128 104 121Z" fill="${sp.beak}" stroke-width="5"/>`;
+      return wideOpen
+        ? `<path d="M109 124Q120 130 131 124Q130 147 120 147Q110 147 109 124Z" fill="${MOUTH}" stroke-width="5"/>${top}` : top;
+    }
+    if (sp.wide) {
+      return wideOpen
+        ? `<path d="M80 122Q120 134 160 122Q154 160 120 160Q86 160 80 122Z" fill="${MOUTH}" stroke-width="5"/><path d="M98 151Q120 138 142 151Q132 160 120 160Q108 160 98 151Z" fill="#FF7F96" stroke="none"/>`
+        : '<path d="M82 126Q120 156 158 126" fill="none"/>';
+    }
+    if (!wideOpen) {
+      return '<path d="M120 123V129Q111 141 101 131M120 129Q129 141 139 131" fill="none" stroke-width="5"/>';
+    }
+    return `<path d="M99 128Q120 137 141 128Q140 157 120 157Q100 157 99 128Z" fill="${MOUTH}" stroke-width="5"/>` +
+      '<path d="M107 149Q120 139 133 149Q128 157 120 157Q112 157 107 149Z" fill="#FF7F96" stroke="none"/>' +
+      (sp.teeth ? '<path d="M112 132H128V141Q120 145 112 141Z" fill="#FFF" stroke-width="3"/><path d="M120 133V142" stroke-width="3"/>' : '');
+  }
+
+  function limb(d, sleeve, sp, shirt) {
+    return `<path d="${d}" fill="none" stroke-width="31"/><path d="${d}" fill="none" stroke="${sp.limb || sp.fur}" stroke-width="20"/>` +
+      `<path d="${sleeve}" fill="none" stroke="${shirt}" stroke-width="20" stroke-linecap="butt"/>`;
+  }
+
+  const ARMS = {
+    down: ['M86 188Q58 200 62 232', 'M88 187Q74 193 67 203'],
+    up: ['M86 190Q48 180 38 134', 'M88 190Q70 186 58 176'],
+    hold: ['M86 188Q64 218 98 224', 'M88 187Q77 197 74 206'],
+    hide: ['M82 196Q46 168 88 108', 'M86 197Q70 188 66 174']
+  };
+
+  function drawAnimal(id, { mood = 'happy', pose = 'down', shirt = null, crown = false, full = false, live = false } = {}) {
+    const sp = SPECIES[id] || SPECIES.cat;
+    const color = shirt || window.PLAYER_COLORS.find((c) => c.id === sp.color).hex;
+    const cheeks = bare(both(`<ellipse cx="74" cy="${sp.wide ? 122 : 128}" rx="12" ry="7.5" fill="#FF7F92" opacity=".55"/>`));
+    const head = `<g class="a-head"><g transform="translate(0 ${full ? 9 : 0})">${sp.back || ''}
+      <g class="a-face"><ellipse cx="120" cy="108" rx="67" ry="56" fill="${sp.fur}" stroke="none"/>${sp.marks || ''}
+      <ellipse cx="120" cy="108" rx="67" ry="56" fill="none"/>${cheeks}${sp.front || ''}
+      <g class="a-eyes">${eyes(sp, mood)}</g>${sp.nose || ''}${mouth(sp, mood)}</g>
+      ${crown ? '<path d="M82 60L76 18L100 36L120 8L140 36L164 18L158 60Q120 48 82 60Z" fill="#FFD23E"/><g stroke="none"><circle cx="120" cy="40" r="6" fill="#FF5D7A"/><circle cx="96" cy="46" r="4.5" fill="#4FC3F7"/><circle cx="144" cy="46" r="4.5" fill="#4FC3F7"/></g>' : ''}</g></g>`;
+    const wrap = (box, body, cls) =>
+      `<svg class="animal ${cls}${live ? ' live' : ''}" viewBox="${box}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+    if (!full) return wrap(id === 'lion' ? '18 6 204 188' : '24 -4 192 180', head, 'bust');
+
+    const [left, right] = pose === 'wave' ? ['down', 'up'] : [pose, pose];
+    const arm = (key, cls) => {
+      const body = limb(ARMS[key][0], ARMS[key][1], sp, color);
+      return `<g class="${cls}">${cls === 'a-arm-r' ? flip(body) : body}</g>`;
+    };
+    const arms = arm(left, 'a-arm-l') + arm(right, 'a-arm-r');
+    const feet = both(`<path d="M74 266Q74 248 96 248Q116 250 115 266Q114 277 95 277Q74 277 74 266Z" fill="${sp.feet || sp.fur}"/>`);
+    const body = `<path d="M84 176Q66 204 76 250Q120 270 164 250Q174 204 156 176Z" fill="${sp.fur}"/>
+      <path d="M88 166Q72 178 72 236Q120 254 168 236Q168 178 152 166Q120 184 88 166Z" fill="${color}"/>
+      <path d="M120 192L126 205 140 206 129 215 133 229 120 221 107 229 111 215 100 206 114 205Z" fill="#FFF" stroke="none" opacity=".88"/>`;
+    return wrap('0 -14 240 300',
+      `<g class="a-tail">${sp.tail || ''}</g>${feet}${body}${pose === 'hide' ? head + arms : arms + head}`, 'whole');
+  }
+
+  window.drawAnimal = drawAnimal;
+  window.AVATARS = Object.entries(SPECIES).map(([id, sp]) => ({
+    id, defaultName: sp.name, colorId: sp.color, svg: drawAnimal(id)
+  }));
 })();

@@ -1,160 +1,94 @@
 #!/usr/bin/env python3
-"""Generate modern glossy squircle Doodle Party Android launcher icons and adaptive drawables."""
+"""Render the launcher icon and splash picture from the game's own cat.
+
+The PNGs are committed, so normal builds do not need this. Run it after changing the artwork.
+Needs Playwright for Python with Chromium.
+"""
 import math
+import os
 from pathlib import Path
-from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-RES_DIR = ROOT / "android" / "app" / "src" / "main" / "res"
-
-DENSITIES = {
-    "mipmap-mdpi": 48,
-    "mipmap-hdpi": 72,
-    "mipmap-xhdpi": 96,
-    "mipmap-xxhdpi": 144,
-    "mipmap-xxxhdpi": 192,
-}
+RES = ROOT / "android" / "app" / "src" / "main" / "res"
+DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 
-def draw_star(draw, cx, cy, r_outer, r_inner, fill, outline=None, width=0):
-    pts = []
-    for i in range(10):
-        angle = -math.pi / 2 + i * math.pi / 5
-        r = r_outer if i % 2 == 0 else r_inner
-        pts.append((cx + math.cos(angle) * r, cy + math.sin(angle) * r))
-    draw.polygon(pts, fill=fill)
-    if outline and width > 0:
-        draw.line(pts + [pts[0]], fill=outline, width=width, joint="curve")
+def ray(angle):
+    x1, y1, x2, y2 = (54 + 90 * v for v in (math.cos(angle), math.sin(angle), math.cos(angle + .3), math.sin(angle + .3)))
+    return f"M54 54L{x1:.2f} {y1:.2f}L{x2:.2f} {y2:.2f}Z"
 
 
-def render_icon(size: int, round_mask: bool = False) -> Image.Image:
-    scale = 4
-    s = size * scale
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+RAY_PATHS = [ray(i * 0.6283 + 0.1) for i in range(10)]
+RAYS = "".join(f'<path d="{d}" fill="#FFFFFF" fill-opacity=".24"/>' for d in RAY_PATHS)
+BACKGROUND = f'<rect width="108" height="108" fill="#45BDF7"/>{RAYS}<path d="M0 84Q26 70 54 80T108 74V108H0Z" fill="#8BDB5E"/>'
 
-    # Rich modern aurora gradient (violet -> coral -> sunny peach)
-    bg = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    px = bg.load()
-    for y in range(s):
-        ty = y / max(1, s - 1)
-        for x in range(s):
-            tx = x / max(1, s - 1)
-            r = int(124 + (251 - 124) * tx * 0.72 + (244 - 124) * ty * 0.28)
-            g = int(58 + (182 - 58) * (1 - ty) * tx + (63 - 58) * ty)
-            b = int(237 * (1 - tx * 0.68) + 94 * tx * 0.68)
-            px[x, y] = (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)), 255)
-
-    mask = Image.new("L", (s, s), 0)
-    md = ImageDraw.Draw(mask)
-    pad = int(s * 0.04)
-    if round_mask:
-        md.ellipse((pad, pad, s - pad, s - pad), fill=255)
-    else:
-        md.rounded_rectangle((pad, pad, s - pad, s - pad), radius=int(s * 0.24), fill=255)
-    img.paste(bg, (0, 0), mask)
-
-    draw = ImageDraw.Draw(img, "RGBA")
-    # Soft glossy white sketchbook card
-    card_pts = [
-        (s * 0.19, s * 0.25),
-        (s * 0.77, s * 0.18),
-        (s * 0.83, s * 0.76),
-        (s * 0.25, s * 0.83),
-    ]
-    shadow_pts = [(x, y + s * 0.035) for x, y in card_pts]
-    draw.polygon(shadow_pts, fill=(40, 18, 70, 82))
-    draw.polygon(card_pts, fill=(255, 255, 255, 252))
-    draw.line(card_pts + [card_pts[0]], fill=(255, 255, 255, 255), width=max(2, int(s * 0.015)))
-
-    # Silky rainbow arc inside the card
-    arc_colors = [(244, 63, 94), (251, 122, 38), (250, 204, 21), (16, 185, 129), (56, 189, 248)]
-    for idx, col in enumerate(arc_colors):
-        inset = s * (0.27 + idx * 0.038)
-        bbox = (inset, s * 0.34 + idx * s * 0.038, s * 0.73 - idx * s * 0.032, s * 0.86 - idx * s * 0.01)
-        if bbox[2] > bbox[0] and bbox[3] > bbox[1]:
-            draw.arc(bbox, start=188, end=352, fill=col + (255,), width=max(2, int(s * 0.032)))
-
-    # Sleek modern diagonal marker
-    marker_body = [
-        (s * 0.36, s * 0.70),
-        (s * 0.69, s * 0.37),
-        (s * 0.79, s * 0.47),
-        (s * 0.46, s * 0.80),
-    ]
-    tip_pts = [(s * 0.29, s * 0.87), (s * 0.36, s * 0.70), (s * 0.46, s * 0.80)]
-    cap_pts = [(s * 0.69, s * 0.37), (s * 0.76, s * 0.30), (s * 0.86, s * 0.40), (s * 0.79, s * 0.47)]
-    draw.polygon([(x + s * 0.015, y + s * 0.025) for x, y in marker_body], fill=(40, 18, 70, 55))
-    draw.polygon(tip_pts, fill=(253, 224, 71, 255))
-    draw.polygon(marker_body, fill=(35, 31, 54, 255))
-    draw.polygon(cap_pts, fill=(244, 63, 94, 255))
-    # Glossy white highlight along marker barrel
-    draw.line([(s * 0.41, s * 0.69), (s * 0.70, s * 0.40)], fill=(255, 255, 255, 130), width=max(1, int(s * 0.018)))
-
-    # Sparkle stars
-    draw_star(draw, s * 0.26, s * 0.26, s * 0.09, s * 0.038, (253, 224, 71, 255))
-    draw_star(draw, s * 0.78, s * 0.73, s * 0.072, s * 0.030, (56, 189, 248, 255))
-
-    return img.resize((size, size), Image.Resampling.LANCZOS)
-
-
-def write_adaptive_xmls():
-    drawable_dir = RES_DIR / "drawable"
-    anydpi_dir = RES_DIR / "mipmap-anydpi-v26"
-    drawable_dir.mkdir(parents=True, exist_ok=True)
-    anydpi_dir.mkdir(parents=True, exist_ok=True)
-
-    bg_xml = """<?xml version="1.0" encoding="utf-8"?>
+VECTOR = """<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#7C3AED" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#F43F5E" android:pathData="M0,70 L108,22 L108,108 L0,108 Z" />
-    <path android:fillColor="#FDBA74" android:fillAlpha="0.55" android:pathData="M90,18 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
-    <path android:fillColor="#38BDF8" android:fillAlpha="0.35" android:pathData="M18,92 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#45BDF7" android:pathData="M0 0H108V108H0Z"/>
+{rays}
+    <path android:fillColor="#8BDB5E" android:pathData="M0 84Q26 70 54 80T108 74V108H0Z"/>
 </vector>
 """
-    fg_xml = """<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M29,34 L75,27 L81,74 L35,81 Z" />
-    <path android:strokeColor="#F43F5E" android:strokeWidth="3.2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M37,64 A18,18 0 0,1 70,56" />
-    <path android:strokeColor="#FACC15" android:strokeWidth="3.2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M41,65 A14,14 0 0,1 66,58" />
-    <path android:strokeColor="#10B981" android:strokeWidth="3.2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M45,66 A10,10 0 0,1 62,60" />
-    <path android:fillColor="#FDE047" android:pathData="M35,80 L41,66 L50,75 Z" />
-    <path android:fillColor="#231F36" android:pathData="M41,66 L68,39 L77,48 L50,75 Z" />
-    <path android:fillColor="#F43F5E" android:pathData="M68,39 L74,33 L83,42 L77,48 Z" />
-    <path android:fillColor="#FDE047" android:pathData="M33,25 L35.2,30.2 L40.6,30.7 L36.4,34.4 L37.7,39.8 L33,36.8 L28.3,39.8 L29.6,34.4 L25.4,30.7 L30.8,30.2 Z" />
-</vector>
-"""
-    adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-</adaptive-icon>
-"""
-    (drawable_dir / "ic_launcher_background.xml").write_text(bg_xml, encoding="utf-8")
-    (drawable_dir / "ic_launcher_foreground.xml").write_text(fg_xml, encoding="utf-8")
-    (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
-    (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+
+SCRIPT = """() => {
+  const cat = drawAnimal('cat', { mood: 'excited' }).replace('<svg', '<svg x="20.5" y="21" width="67" height="63"');
+  const crayon = `<g transform="translate(78 70) rotate(38) scale(.98)" stroke="#4A2C4D" stroke-width="2.6" stroke-linejoin="round">
+    <path d="M-5 -13L0 -23L5 -13Z" fill="#FF8C9A"/><path d="M-6 -13H6V17H-6Z" fill="#FF4E61"/><path d="M-6 -8H6M-6 11H6" stroke-width="2"/></g>`;
+  const star = `<path transform="translate(23 23) scale(.32)" d="M22 7Q26 -2 30 7L35 16 46 18Q53 19 48 25L40 33 41 43Q42 51 35 47L26 42 17 47Q10 51 11 43L12 33 4 25Q-1 19 6 18L17 16Z" fill="#FFDA43" stroke="#4A2C4D" stroke-width="7" stroke-linejoin="round"/>`;
+  // Shrunk so round icon masks never cut the star or the crayon.
+  return `<g transform="translate(54 54) scale(.83) translate(-54.5 -52)">${cat}${star}${crayon}</g>`;
+}"""
+MONO = """<defs><mask id="m"><rect width="108" height="108" fill="#fff"/><g fill="#000"><ellipse cx="45.500" cy="54" rx="4" ry="5.400"/><ellipse cx="62.500" cy="54" rx="4" ry="5.400"/><path d="M46 63Q54 67 62 63Q62 74 54 74Q46 74 46 63Z"/></g></mask></defs>
+<g mask="url(#m)" stroke="#000" stroke-width="3" stroke-linejoin="round"><path d="M34 52L32 27L52 38H56L76 27L74 52Z"/><ellipse cx="54" cy="57" rx="24" ry="20.500"/></g>"""
 
 
 def main():
-    for folder, size in DENSITIES.items():
-        out_dir = RES_DIR / folder
-        out_dir.mkdir(parents=True, exist_ok=True)
-        render_icon(size, round_mask=False).save(out_dir / "ic_launcher.png")
-        render_icon(size, round_mask=True).save(out_dir / "ic_launcher_round.png")
-        print(f"Generated {folder} icons ({size}x{size})")
-    write_adaptive_xmls()
-    print("Generated modern aurora adaptive icon XML drawables")
+    executable = os.environ.get("CHROMIUM_PATH")
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=executable) if executable else p.chromium.launch()
+        page = browser.new_page()
+        page.set_content("<body></body>")
+        page.add_script_tag(path=str(ROOT / "web" / "js" / "avatars.js"))
+        front = page.evaluate(SCRIPT)
+
+        def render(body, box, size, path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            page.set_viewport_size({"width": size, "height": size})
+            page.evaluate(
+                "([b, v, s]) => { document.body.style.cssText = 'margin:0;background:transparent';"
+                "document.body.innerHTML = `<svg xmlns='http://www.w3.org/2000/svg' width='${s}' height='${s}' style='display:block' viewBox='${v}'>${b}</svg>`; }",
+                [body, box, size],
+            )
+            page.screenshot(path=str(path), omit_background=True)
+
+        for name, scale in DENSITIES.items():
+            folder = RES / f"mipmap-{name}"
+            layer = round(108 * scale)
+            render(front, "0 0 108 108", layer, folder / "ic_launcher_foreground.png")
+            render(MONO, "0 0 108 108", layer, folder / "ic_launcher_monochrome.png")
+            legacy = round(48 * scale)
+            # Older launchers show the middle 72 of the 108 unit artwork.
+            for file, clip in (("ic_launcher", '<rect x="19" y="19" width="70" height="70" rx="17"/>'),
+                               ("ic_launcher_round", '<circle cx="54" cy="54" r="35"/>')):
+                render(f'<clipPath id="c">{clip}</clipPath><g clip-path="url(#c)">{BACKGROUND}{front}</g>',
+                       "18 18 72 72", legacy, folder / f"{file}.png")
+        browser.close()
+
+    rays = "\n".join(f'    <path android:fillColor="#FFFFFF" android:fillAlpha="0.24" android:pathData="{d}"/>'
+                     for d in RAY_PATHS)
+    (RES / "drawable" / "ic_launcher_background.xml").write_text(VECTOR.format(rays=rays))
+    adaptive = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>
+"""
+    for file in ("ic_launcher", "ic_launcher_round"):
+        (RES / "mipmap-anydpi-v26" / f"{file}.xml").write_text(adaptive)
+    print("Icons written to", RES.relative_to(ROOT))
 
 
 if __name__ == "__main__":

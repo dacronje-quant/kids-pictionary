@@ -13,15 +13,27 @@ val signingProps = Properties().apply {
 
 android {
     namespace = "com.dacronje.kidspictionary"
-    compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.dacronje.kidspictionary"
         minSdk = 26
-        targetSdk = 35
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 5
-        versionName = (project.findProperty("appVersionName") as String?) ?: "1.3.0"
+        targetSdk = 36
+        versionCode = 6
+        versionName = "2.0.0"
+    }
+
+    // Two installable apps from one source. Both IDs are already on tablets, so never change them.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("standard") {
+            dimension = "edition"
+            applicationId = "com.dacronje.kidspictionary"
+        }
+        create("play") {
+            dimension = "edition"
+            applicationId = "com.dacronje.kidspictionary.play"
+        }
     }
 
     signingConfigs {
@@ -53,19 +65,22 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            // Without the release key Gradle writes unsigned APKs. It never invents a new identity.
             val relSigning = signingConfigs.getByName("release")
             if (relSigning.storeFile != null && relSigning.storeFile!!.exists()) {
                 signingConfig = relSigning
             }
-        }
-        debug {
-            isDebuggable = true
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The dependency list Google Play asks for is of no use in a sideloaded game with no dependencies.
+    dependenciesInfo {
+        includeInApk = false
     }
 
     packaging {

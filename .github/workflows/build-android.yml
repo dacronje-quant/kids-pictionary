@@ -1,25 +1,19 @@
-name: Build Android APK
+name: Build Android APKs
 
 on:
   push:
     branches: [main]
-    paths: ['release/kids-pictionary-s9.apk']
-    tags:
-      - 'v*'
+    # APKs signed on another computer: add both to release/signed/ with SHA256SUMS.
+    paths: ['release/signed/SHA256SUMS']
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'Build type'
-        required: true
-        default: 'release'
-        type: choice
-        options:
-          - release
-          - debug
+
+permissions:
+  contents: read
 
 jobs:
-  # Publishing an APK signed offline keeps the private key off the runner.
-  publish-prebuilt:
+  # Publishing APKs signed offline keeps the private key off the runner.
+  publish-signed:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -28,116 +22,79 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify the signed APK, version and bundled game
-        id: verify
+      - name: Install Build Tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+      - name: Check signatures, versions, application IDs and the bundled game
+        id: check
         run: |
           set -euo pipefail
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          apk=release/kids-pictionary-s9.apk
-          (cd release && sha256sum --check kids-pictionary-s9.apk.sha256)
-          cert=$("$tools/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
-          [[ "$cert" == "$(cat android/release-cert.sha256)" ]]
-          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          version=$(sed -n "s/^package: name='com\.dacronje\.kidspictionary' .*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging.txt")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          unzip -p "$apk" assets/www/index.html | cmp - android/app/src/main/assets/www/index.html
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Publish verified APK
+          scripts/check-release.sh release/signed | tee "$RUNNER_TEMP/check.txt"
+          echo "tag=v$(tail -1 "$RUNNER_TEMP/check.txt")" >> "$GITHUB_OUTPUT"
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.verify.outputs.tag }}
+          TAG: ${{ steps.check.outputs.tag }}
         run: |
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Doodle Party $TAG" \
-            --notes-file release/NOTES.md release/kids-pictionary-s9.apk release/kids-pictionary-s9.apk.sha256
+            --notes-file release/NOTES.md release/signed/*.apk release/signed/SHA256SUMS
 
-  build-apk:
+  build:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Install Android 16 SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          python-version: '3.12'
+          gradle-version: '8.14.3'
 
-      - name: Install Pillow for icon generation
-        run: pip install pillow
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-35 build-tools;35.0.0'
-
-      - name: Set up Gradle 8.8
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.8'
-
-      - name: Bundle offline web game and generate icons
-        run: |
-          node scripts/build-web.mjs
-          python3 scripts/generate-icons.py
-
-      - name: Build APK
+      - name: Build both apps
         id: build
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS || 'doodleparty' }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BUILD_TYPE: ${{ inputs.build_type || 'release' }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          if [[ "$BUILD_TYPE" == debug ]]; then
-            gradle -p android assembleDebug --no-daemon
-            cp android/app/build/outputs/apk/debug/app-debug.apk dist/kids-pictionary-debug.apk
-          elif [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
-            echo "::notice::No release key configured. Producing an unsigned artifact for local signing only."
-            gradle -p android assembleRelease --no-daemon
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/kids-pictionary-unsigned.apk
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "::warning::No release key in the repository secrets. Building unsigned APKs. Nothing will be published."
           else
             umask 077
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/doodle-party-release.jks"
             trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
-            unset ANDROID_KEYSTORE_BASE64
-            gradle -p android assembleRelease --no-daemon
-            apk=dist/kids-pictionary-s9.apk
-            cp android/app/build/outputs/apk/release/app-release.apk "$apk"
-            tools="$ANDROID_HOME/build-tools/35.0.0"
-            cert=$("$tools/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
-            [[ "$cert" == "$(cat android/release-cert.sha256)" ]] || { echo "::error::Unexpected signing key"; exit 1; }
-            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-              "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-              grep -F "versionName='${GITHUB_REF_NAME#v}'" "$RUNNER_TEMP/badging.txt"
-            fi
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
+          unset ANDROID_KEYSTORE_BASE64
+          scripts/build-apk.sh
+          if [[ "$GITHUB_REF_TYPE" == tag && -f dist/SHA256SUMS ]]; then
+            test -f "dist/Doodle-Party-$GITHUB_REF_NAME.apk"
+          fi
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: kids-pictionary-s9-apk
-          path: dist/*.apk
+          name: doodle-party-apks
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS
+            dist/unsigned/*.apk
 
-      - name: Publish signed release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && steps.build.outputs.signed == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          overwrite_files: false
-          files: dist/kids-pictionary-s9.apk
+      - name: Publish the signed release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.build.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Doodle Party $GITHUB_REF_NAME" \
+            --notes-file release/NOTES.md dist/*.apk dist/SHA256SUMS

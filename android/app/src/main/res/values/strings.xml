@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Doodle Party</string>
+    <string name="press_back_again">Press Back again to close</string>
 </resources>
