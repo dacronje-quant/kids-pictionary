@@ -483,6 +483,7 @@ def check_pictures(browser):
         return names
 
     g.tap("#home-setup")
+    g.on("setup")
     assert pack("all") == pack("dinos") == "true" and g.text("#btn-pictures b") == "300 on"
     g.tap("#setup-pack [data-value=dinos]")
     assert pack("dinos") == "false" and pack("all") == "mixed" and pack("food") == "true"
@@ -498,6 +499,7 @@ def check_pictures(browser):
     g.tap("#ask-yes")
     # Five pictures out of two packs, chosen one by one.
     g.tap("#home-setup")
+    g.on("setup")
     g.tap("#btn-pictures")
     g.on("pictures")
     picked = {"space": ["rocket", "earth", "rover"], "food": ["soup", "sushi"]}
@@ -518,6 +520,7 @@ def check_pictures(browser):
     g.page.wait_for_selector("body.loaded")
     want = set(g.page.evaluate("(ids) => WORDS.filter((w) => ids.includes(w.id)).map((w) => w.word)", sum(picked.values(), [])))
     g.tap("#home-setup")
+    g.on("setup")
     assert pack("space") == pack("food") == "mixed" and pack("home") == "false"
     g.tap("#btn-start-game")
     g.tap("#btn-pass-ready")
@@ -538,7 +541,9 @@ def check_pictures(browser):
     assert g.back()
     # One button for the whole pack.
     g.tap("#home-setup")
+    g.on("setup")
     g.tap("#btn-pictures")
+    g.on("pictures")
     g.tap("#picture-tabs [data-value=space]")
     assert g.text("#btn-pack-all") == "Turn on all Space"
     g.tap("#btn-pack-all")
