@@ -10,7 +10,7 @@ Signed APKs are on the [Releases page](https://github.com/dacronje-quant/kids-pi
 
 Install `Doodle-Party-Play-v…apk`, unless you prefer the plain Doodle Party name. You only need one.
 
-**Version 2.0.0 uses a new signing key**, because the old one was lost. Android cannot update an older copy with it. Uninstall the old Doodle Party or Doodle Party Play once, then install 2.0.0. Uninstalling clears saved names and settings. Updates after 2.0.0 install normally.
+**Version 2.1.0 uses a new signing key**, because the one for 2.0.0 was lost. Android cannot update an older copy with it. Uninstall the old Doodle Party or Doodle Party Play once, then install 2.1.0. Uninstalling clears saved names and settings. Updates after 2.1.0 install normally.
 
 On the tablet, open **My Files → Downloads**, tap the APK, then **Install** or **Update**. If Android asks, allow My Files to install apps. Android 8.0 or later is needed.
 
@@ -75,11 +75,11 @@ The tests need [Playwright for Python](https://playwright.dev/python/) with Chro
 
 ## Signing updates
 
-Both apps must be signed with the same private key as v2.0.0. Versions before 2.0.0 used other keys. The SHA-256 of its certificate is in `android/release-cert.sha256`. An APK signed with any other key cannot update an installed app, so the build never creates a key and the release checks reject one that does not match.
+Both apps must be signed with the same private key as v2.1.0. Earlier versions used other keys. The SHA-256 of its certificate is in `android/release-cert.sha256`. An APK signed with any other key cannot update an installed app, so the build never creates a key and the release checks reject one that does not match.
 
 Never commit the key or its password. Keep a private backup of `doodle-party-release.jks` and `signing.properties`: if both are lost, no further update is possible.
 
-**To release through GitHub:** in the repository's **Settings → Secrets and variables → Actions**, add `ANDROID_KEYSTORE_BASE64` (the .jks file in base64), `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. Then push a tag that matches the version, such as `v2.0.0`. The workflow builds, signs, checks and publishes both APKs with checksums.
+**To release through GitHub:** in the repository's **Settings → Secrets and variables → Actions**, add `ANDROID_KEYSTORE_BASE64` (the .jks file in base64), `ANDROID_KEYSTORE_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. Then push a tag that matches the version, such as `v2.2.0`. The workflow builds, signs, checks and publishes both APKs with checksums.
 
 **To release from the computer that has the key:** put the two files back at `android/keystore/doodle-party-release.jks` and `android/signing.properties`, and run `scripts/build-apk.sh`. Copy the two APKs and `SHA256SUMS` from `dist/` to `release/signed/`, commit and push to `main`. The workflow checks and publishes them.
 

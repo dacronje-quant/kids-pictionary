@@ -5,7 +5,7 @@
 ### Pictures
 - New **Actions** pack with 25 things to do, such as running, fishing, juggling and brushing teeth.
 - 54 more pictures across the other ten packs, from a hippo and a toilet to a king and a solar system.
-- The Shapes pack is gone. A tablet that was set to it now plays with all pictures.
+- The Shapes pack is gone.
 - 300 illustrated clues in 11 packs, up from 235.
 - Objects no longer have faces: the sun, star, cloud, water drop, television and french fries were redrawn.
 
@@ -13,7 +13,11 @@
 - Up to 5 rounds, or 10, instead of up to 3.
 - Any mix of packs can be switched on and off, not just one or all.
 - **Choose** shows every picture, to switch single ones on and off.
-- The choice also applies to quick games and to tracing in Free Draw. A single pack chosen in 2.0 is kept, so quick games now use it too.
+- The choice also applies to quick games and to tracing in Free Draw.
+
+### Android
+- **New signing key**, because the one for 2.0.0 was lost. Version 2.0.0 and older must be uninstalled once. Later updates install normally.
+- Version code 7.
 
 ## 2.0.0
 
