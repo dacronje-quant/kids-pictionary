@@ -200,10 +200,24 @@
           <div class="field"><span class="field-name">Timer</span><div id="setup-timer" class="choices" role="group" aria-label="Drawing time"></div></div>
           <div class="field"><span class="field-name">Stars</span><div id="setup-stars" class="choices" role="group" aria-label="Win stars"></div></div>
           <div class="field"><span class="field-name">Level</span><div id="setup-level" class="choices" role="group" aria-label="How tricky are the pictures?"></div></div>
-          <div class="field packs"><span class="field-name">Pictures</span><div id="setup-pack" role="group" aria-label="Picture pack"></div></div>
+          <div class="field packs">
+            <div class="field-name">Pictures<button id="btn-pictures" type="button" aria-label="Choose pictures one by one"><svg aria-hidden="true"><use href="#i-gallery"/></svg>Choose<b></b></button></div>
+            <div id="setup-pack" role="group" aria-label="Picture packs"></div>
+          </div>
           <button id="btn-start-game" class="btn btn-green btn-huge" type="button">Start the party!<svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
       </div>
+    </section>
+
+    <!-- ==================== CHOOSE PICTURES ==================== -->
+    <section id="screen-pictures" class="screen" aria-label="Choose pictures">
+      <header class="setup-head">
+        <button id="btn-pictures-back" type="button" class="icon-btn" aria-label="Back to Game Setup"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+        <div><h2>Choose pictures</h2><p id="pictures-count" role="status"></p></div>
+        <button id="btn-pack-all" type="button" class="btn btn-soft"></button>
+      </header>
+      <div id="picture-tabs" role="group" aria-label="Picture packs"></div>
+      <div id="picture-grid" role="group" aria-label="Pictures in this pack"></div>
     </section>
 
     <!-- ==================== WHOSE TURN? ==================== -->

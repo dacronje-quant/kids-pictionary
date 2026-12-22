@@ -1,21 +1,22 @@
-## Doodle Party 2.0
+## Doodle Party 2.1
 
-A brighter, simpler game that children can run themselves.
+More to draw, and no more plain shapes.
 
-- **Gold stars** for the guesser and the artist, with flying stars, an easy scoreboard and a winners' podium.
-- **Who guessed it?** Tap a big animal. Tapped the wrong one? Go back and the stars move too.
-- **235 pictures** in 11 packs, from easy shapes to dinosaurs and space, at three levels for ages 4 to 10.
-- **Twelve new animals** who wave, cheer and cover their eyes when it is time to look away.
-- **A bigger drawing board** with large crayons, smoother lines and palm rejection for the S Pen.
-- **Spoken instructions** for children who cannot read yet, using the tablet's own offline voice.
-- Teams, timers, rounds and Free Draw are all still here.
+- **New Actions pack**: 25 things to do, such as running, fishing, juggling and brushing teeth.
+- **54 more pictures** in the other packs, including a hippo, a race car, a toilet, a king, a skeleton and a solar system.
+- **The Shapes pack is gone.** A tablet that was set to it now plays with all pictures.
+- **Choose your pictures**: in Game Setup, switch packs on and off, or tap **Choose** to pick single pictures. Quick games follow the same choice.
+- **Longer games**: 4, 5 or 10 rounds as well as 1 to 3.
+- **300 pictures** in 11 packs, at three levels for ages 4 to 10.
 
-![Home screen](https://raw.githubusercontent.com/dacronje-quant/kids-pictionary/v2.0.0/docs/home.jpg)
+![Home screen](https://raw.githubusercontent.com/dacronje-quant/kids-pictionary/v2.1.0/docs/home.jpg)
 
 ## Installing
 
-**Uninstall any older Doodle Party or Doodle Party Play first.** The old signing key was lost, so 2.0.0 uses a new one and Android cannot update the older apps. Uninstalling clears saved names and settings. This is needed once: later updates will install normally.
+**From 2.0.0:** this installs as a normal update and keeps names and settings.
 
-Then download **`Doodle-Party-Play-v2.0.0.apk`**, open it in **My Files → Downloads** and tap **Install**. `Doodle-Party-v2.0.0.apk` is the same game under the original app name. You only need one.
+**From anything older:** uninstall Doodle Party or Doodle Party Play first. The old signing key was lost, so Android cannot update those versions. Uninstalling clears saved names and settings.
+
+Download **`Doodle-Party-Play-v2.1.0.apk`**, open it in **My Files → Downloads** and tap **Install**. `Doodle-Party-v2.1.0.apk` is the same game under the original app name. You only need one.
 
 Needs Android 8.0 or later. No ads, accounts, tracking or internet permission. `SHA256SUMS` lists the checksum of both files.

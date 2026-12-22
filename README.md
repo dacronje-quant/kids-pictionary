@@ -39,7 +39,9 @@ On the tablet, open **My Files → Downloads**, tap the APK, then **Install** or
 
 ## Game Setup
 
-For names, two or three teams, 1–3 rounds, a 60, 90 or 120 second timer, 11 picture packs and three levels: ★ ages 4–5, ★★ ages 6–7, ★★★ ages 8–10. Sound, spoken instructions and animation can each be switched off here.
+For names, two or three teams, 1–5 or 10 rounds, a 60, 90 or 120 second timer, 11 picture packs to switch on or off, and three levels: ★ ages 4–5, ★★ ages 6–7, ★★★ ages 8–10. Sound, spoken instructions and animation can each be switched off here.
+
+**Choosing pictures:** tap a pack to switch it on or off, or tap **Choose** to switch single pictures. Your choice also applies to quick games and to tracing in Free Draw. Leave at least four on, or the game uses them all.
 
 Spoken instructions use an English voice already stored on the tablet. If there is none, the Voice switch is hidden and the game plays without it.
 
@@ -66,7 +68,7 @@ The tests need [Playwright for Python](https://playwright.dev/python/) with Chro
 | File | What it holds |
 | --- | --- |
 | `web/js/avatars.js` | The twelve animals, their moods and poses |
-| `web/js/words.js`, `web/js/pictures.js` | 235 illustrated clues |
+| `web/js/words.js`, `web/js/pictures.js` | 300 illustrated clues |
 | `web/js/canvas.js` | Drawing, undo, S Pen and palm rejection |
 | `web/js/app.js` | Screens, turns, stars, teams and timers |
 | `web/js/audio.js`, `web/js/effects.js` | Sounds, voice, confetti and flying stars |
