@@ -18,11 +18,13 @@
   const colorOf = (p) => PLAYER_COLORS.find((c) => c.id === p.colorId) || PLAYER_COLORS[0];
   const maxTeams = (mode) => (mode === 'teams3' ? 3 : mode === 'teams2' ? 2 : 0);
 
+  const ROUNDS = [1, 2, 3, 4, 5, 10];
+
   // ==================== SAVED SETTINGS ====================
   function loadConfig() {
     const fresh = {
       playerCount: 4, quickCount: 2, quickLevel: 1, mode: 'solo', timerSeconds: 0, rounds: 1,
-      pack: 'all', level: 0, stars: true,
+      off: [], level: 0, stars: true,
       players: AVATARS.slice(0, 6).map((a, i) => ({
         id: i, name: a.defaultName, avatarId: a.id, team: i % 2,
         colorId: ['coral', 'sky', 'mint', 'sunny', 'grape', 'peach'][i]
@@ -34,6 +36,10 @@
     const oneOf = (value, list, fallback) => (list.includes(value) ? value : fallback);
     // v1.x had an "Easy Kids" pack and two packs that have since been split up.
     const moved = { easy: 'all', things: 'home', magic: 'fantasy' }[old.pack] || old.pack;
+    // Up to v2.0 one pack was chosen. Now any picture can be switched off. The old Shapes pack is gone and means all.
+    const onePack = WORD_CATEGORIES.some((c) => c.id === moved && c.id !== 'all');
+    const off = Array.isArray(old.off) ? WORDS.filter((w) => old.off.includes(w.id))
+      : onePack ? WORDS.filter((w) => w.category !== moved) : [];
     const mode = oneOf(old.mode, ['solo', 'teams2', 'teams3'], 'solo');
     return {
       playerCount: oneOf(Number(old.playerCount), [2, 3, 4, 5, 6], 6),
@@ -41,8 +47,8 @@
       quickLevel: oneOf(old.quickLevel, [1, 2, 3], 1),
       mode,
       timerSeconds: oneOf(Number(old.timerSeconds), [0, 60, 90, 120], 90),
-      rounds: oneOf(Number(old.rounds), [1, 2, 3], 2),
-      pack: WORD_CATEGORIES.some((c) => c.id === moved) ? moved : 'all',
+      rounds: oneOf(Number(old.rounds), ROUNDS, 2),
+      off: off.map((w) => w.id),
       level: oneOf(old.level, [0, 1, 2, 3], old.pack === 'easy' ? 1 : 0),
       stars: old.stars !== false,
       players: old.players.slice(0, 6).map((p, i) => ({
@@ -63,7 +69,7 @@
   const state = {
     screen: null, match: null, practice: null, board: null,
     timer: null, paused: false, remainingMs: 0, deadline: 0, seconds: 0, timeUp: false,
-    scene: 0, onYes: null, peekTimer: null
+    scene: 0, onYes: null, pack: 'animals', peekTimer: null
   };
 
   // ==================== CLUES ====================
@@ -71,14 +77,28 @@
   let seen = new Set();
   try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY)) || []); } catch (e) {}
 
-  function clueSet(pack, level) {
-    const all = pack === 'all' ? WORDS : WORDS.filter((w) => w.category === pack);
-    const some = level ? all.filter((w) => w.level === level) : all;
-    return some.length >= 4 ? some : all;
+  const FEWEST = 4; // Two cards to choose from, and two more for New pictures.
+  const isOn = (w) => !cfg.off.includes(w.id);
+  const inPack = (pack) => (pack === 'all' ? WORDS : WORDS.filter((w) => w.category === pack));
+
+  // Switches a whole pack off if all of it is on, and otherwise on.
+  function togglePack(pack) {
+    const words = inPack(pack);
+    const ids = words.map((w) => w.id);
+    const allOn = words.every(isOn);
+    cfg.off = cfg.off.filter((id) => !ids.includes(id));
+    if (allOn) cfg.off.push(...ids);
   }
 
-  function deal(count, pack, level, avoid = []) {
-    const pool = clueSet(pack, level);
+  function clueSet(level) {
+    const chosen = WORDS.filter(isOn);
+    const all = chosen.length >= FEWEST ? chosen : WORDS;
+    const some = level ? all.filter((w) => w.level === level) : all;
+    return some.length >= FEWEST ? some : all;
+  }
+
+  function deal(count, level, avoid = []) {
+    const pool = clueSet(level);
     const cards = [];
     for (let i = 0; i < count; i++) {
       let left = pool.filter((w) => !seen.has(w.id));
@@ -100,7 +120,7 @@
   }
 
   // ==================== SCREENS ====================
-  const SCENES = { home: 'day', players: 'day', setup: 'day', pass: 'artist', pick: 'night', draw: 'draw', guess: 'day', cheer: 'gold', podium: 'gold', gallery: 'day' };
+  const SCENES = { home: 'day', players: 'day', setup: 'day', pictures: 'day', pass: 'artist', pick: 'night', draw: 'draw', guess: 'day', cheer: 'gold', podium: 'gold', gallery: 'day' };
 
   function show(name) {
     const changed = state.screen !== name;
@@ -321,7 +341,7 @@
       { value: 'teams2', html: '2 teams', disabled: cfg.playerCount < 4 },
       { value: 'teams3', html: '3 teams', disabled: cfg.playerCount < 6 }
     ], cfg.mode, (mode) => { cfg.mode = mode; defaultTeams(); renderSetup(); });
-    choices('setup-rounds', [1, 2, 3].map((n) => ({ value: n, html: n })), cfg.rounds, redraw('rounds'));
+    choices('setup-rounds', ROUNDS.map((n) => ({ value: n, html: n })), cfg.rounds, redraw('rounds'));
     choices('setup-timer', [
       { value: 0, html: 'No timer' }, { value: 60, html: '60s' }, { value: 90, html: '90s' }, { value: 120, html: '120s' }
     ], cfg.timerSeconds, redraw('timerSeconds'));
@@ -329,15 +349,15 @@
       { value: true, html: `${icon('star')} On`, label: 'Stars on' }, { value: false, html: 'Off', label: 'Stars off' }
     ], cfg.stars, redraw('stars'));
     choices('setup-level', [...LEVELS, { value: 0, html: 'Mix', label: 'A mix of easy and tricky pictures' }], cfg.level, redraw('level'));
-    const cover = { all: 'smiley', animals: 'cat', dinos: 'trex', food: 'icecream', vehicles: 'car', nature: 'flower', home: 'house', ocean: 'whale', space: 'rocket', fantasy: 'dragon', sports: 'ball', shapes: 'triangle' };
-    choices('setup-pack', WORD_CATEGORIES.map((c) => ({
-      value: c.id, html: `${WORDS.find((w) => w.id === cover[c.id]).svg}<span>${c.label}</span>`
-    })), cfg.pack, redraw('pack'));
+    renderPacks('setup-pack', 'all', (pack) => { togglePack(pack); renderSetup(); });
+    const chosen = WORDS.filter(isOn).length;
+    $('btn-pictures').querySelector('b').textContent = `${chosen} on`;
 
     const missing = emptyTeam();
     $('btn-start-game').disabled = !!missing;
-    $('setup-hint').classList.toggle('warning', !!missing);
+    $('setup-hint').classList.toggle('warning', !!missing || chosen < FEWEST);
     $('setup-hint').textContent = missing ? `${missing.name} needs a player. Tap a team name to move someone.`
+      : chosen < FEWEST ? TOO_FEW
       : maxTeams(cfg.mode) ? 'Tap a team name to move a player.' : 'Tap an animal, a colour or a name to change it.';
 
     $('players-grid').replaceChildren(...cfg.players.slice(0, cfg.playerCount).map((p, i) => {
@@ -390,6 +410,63 @@
     renderSwitches();
   }
 
+  // ==================== CHOOSE PICTURES ====================
+  const TOO_FEW = `Choose at least ${FEWEST} pictures, or the game uses them all.`;
+  const COVERS = { all: 'smiley', animals: 'cat', dinos: 'trex', food: 'icecream', vehicles: 'car', nature: 'flower', home: 'house', ocean: 'whale', space: 'rocket', fantasy: 'dragon', sports: 'ball', actions: 'running' };
+
+  function tile(html, on, label, onTap) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = html;
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => { SoundFX.pop(); onTap(b); save(); });
+    return b;
+  }
+
+  // One tile for each pack: all on, some on ("mixed") or off.
+  function renderPacks(id, first, onTap) {
+    $(id).replaceChildren(...WORD_CATEGORIES.filter((c) => first === 'all' || c.id !== 'all').map((c) => {
+      const words = inPack(c.id);
+      const on = words.filter(isOn).length;
+      const b = tile(`${WORDS.find((w) => w.id === COVERS[c.id]).svg}<span>${c.label}</span><i class="tick">${icon('yes')}</i>`,
+        on === words.length ? 'true' : on ? 'mixed' : 'false', `${c.label}, ${on} of ${words.length} pictures on`, () => onTap(c.id));
+      b.dataset.value = c.id;
+      return b;
+    }));
+  }
+
+  function renderPictures() {
+    renderPacks('picture-tabs', null, (pack) => {
+      state.pack = pack;
+      renderPictures();
+      $('picture-grid').scrollTop = 0;
+    });
+    const words = inPack(state.pack);
+    document.querySelectorAll('#picture-tabs button').forEach((b) => {
+      if (b.dataset.value === state.pack) b.setAttribute('aria-current', 'true');
+    });
+    $('picture-grid').replaceChildren(...words.map((w) => {
+      const b = tile(`${w.svg}<span>${w.word}</span><i class="tick">${icon('yes')}</i>`, String(isOn(w)), w.word, () => {
+        cfg.off = isOn(w) ? [...cfg.off, w.id] : cfg.off.filter((id) => id !== w.id);
+        renderPictures();
+      });
+      b.dataset.id = w.id;
+      return b;
+    }));
+    const chosen = WORDS.filter(isOn).length;
+    const all = words.every(isOn);
+    $('pictures-count').textContent = chosen < FEWEST ? TOO_FEW : `${chosen} of ${WORDS.length} pictures on`;
+    $('pictures-count').classList.toggle('warning', chosen < FEWEST);
+    $('btn-pack-all').textContent = `${all ? 'Turn off' : 'Turn on'} all ${WORD_CATEGORIES.find((c) => c.id === state.pack).label}`;
+  }
+
+  function showSetup() {
+    SoundFX.pop();
+    renderSetup();
+    show('setup');
+  }
+
   function renderSwitches() {
     document.querySelectorAll('[data-sound]').forEach((b) => {
       b.setAttribute('aria-pressed', String(!SoundFX.muted));
@@ -416,7 +493,6 @@
     state.practice = null;
     state.match = {
       quick, players, teams, rounds, stars: cfg.stars,
-      pack: quick ? 'all' : cfg.pack,
       level: quick ? cfg.quickLevel : cfg.level,
       timerSeconds: quick ? 0 : cfg.timerSeconds,
       totalTurns: players.length * rounds,
@@ -440,7 +516,8 @@
     // Little faces show who has drawn, whose turn it is and who comes next.
     document.querySelector('.progress').innerHTML =
       m.players.map((p, i) => `<span class="${i < seat ? 'done' : i === seat ? 'now' : ''}">${face(p, i < seat ? 'joy' : 'happy')}${i < seat ? `<i>${icon('yes')}</i>` : ''}</span>`).join('') +
-      (m.rounds > 1 ? `<em>${Array.from({ length: m.rounds }, (_, i) => `<i class="${i <= round ? 'on' : ''}"></i>`).join('')}</em>` : '');
+      // A few rounds are dots to count. More than that is a number.
+      (m.rounds > 3 ? `<em aria-label="Round ${round + 1} of ${m.rounds}">${round + 1}/${m.rounds}</em>` : m.rounds > 1 ? `<em>${Array.from({ length: m.rounds }, (_, i) => `<i class="${i <= round ? 'on' : ''}"></i>`).join('')}</em>` : '');
     $('pass-artist').innerHTML = body(who, 'excited', 'wave');
     $('pass-title').innerHTML = `<span>${escapeHtml(who.name)}'s turn!</span>`;
     // Everyone else covers their eyes.
@@ -466,7 +543,7 @@
     SoundFX.select();
     const m = state.match;
     $('pick-artist').innerHTML = face(artist(), 'wink');
-    m.choices = deal(2, m.pack, m.level);
+    m.choices = deal(2, m.level);
     renderCards();
     show('pick');
     Voice.say('Shh! Pick a secret picture to draw.');
@@ -536,7 +613,7 @@
   }
 
   function newGuide() {
-    const [w] = deal(1, 'all', 0);
+    const [w] = deal(1, 0);
     state.practice.guide = w;
     $('trace-guide').innerHTML = w.svg;
     $('trace-guide').dataset.word = w.word;
@@ -884,7 +961,7 @@
       b.type = 'button';
       b.className = 'hang';
       b.style.setProperty('--i', i);
-      b.innerHTML = `<div><img src="${h.image}" alt="${escapeHtml(h.word.word)} by ${escapeHtml(h.artist.name)}" /><span>${face(h.artist)}<b>${escapeHtml(h.word.word)}</b></span></div>`;
+      b.innerHTML = `<div><img src="${h.image}" alt="${escapeHtml(h.word.word)} by ${escapeHtml(h.artist.name)}" loading="lazy" decoding="async" /><span>${face(h.artist)}<b>${escapeHtml(h.word.word)}</b></span></div>`;
       b.addEventListener('click', () => openPicture(h));
       return b;
     }));
@@ -969,6 +1046,7 @@
       case 'home': return false;
       case 'players':
       case 'setup': goHome(); break;
+      case 'pictures': showSetup(); break;
       case 'guess': if (!state.timeUp) keepDrawing(); break;
       case 'cheer': fixTurn(); break;
       case 'gallery': if (state.match.stars) showPodium(true); else askToLeave(); break;
@@ -983,7 +1061,10 @@
   function bind() {
     on('home-play', showPlayers);
     on('home-free', startPractice);
-    on('home-setup', () => { SoundFX.pop(); renderSetup(); show('setup'); });
+    on('home-setup', showSetup);
+    on('btn-pictures', () => { SoundFX.pop(); renderPictures(); show('pictures'); });
+    on('btn-pictures-back', showSetup);
+    on('btn-pack-all', () => { SoundFX.pop(); togglePack(state.pack); save(); renderPictures(); });
     on('home-help', openHelp);
     on('btn-quick', () => startMatch(true));
     on('quick-stars', () => { cfg.stars = !cfg.stars; save(); if (cfg.stars) SoundFX.star(); else SoundFX.pop(); renderPlayers(); });
@@ -1000,7 +1081,7 @@
     on('btn-new-cards', () => {
       SoundFX.swish();
       const m = state.match;
-      m.choices = deal(2, m.pack, m.level, m.choices);
+      m.choices = deal(2, m.level, m.choices);
       renderCards();
     });
 

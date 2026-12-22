@@ -12,7 +12,7 @@
     { id: 'space',    label: 'Space' },
     { id: 'fantasy',  label: 'Fantasy' },
     { id: 'sports',   label: 'Sports' },
-    { id: 'shapes',   label: 'Shapes' }
+    { id: 'actions',  label: 'Actions' }
   ];
 
   const S = (body, bg = '#FFFBEB') =>
@@ -419,8 +419,7 @@
           <line x1="95" y1="25" x2="86" y2="34"/><line x1="34" y1="86" x2="25" y2="95"/>
         </g>
         <circle cx="60" cy="60" r="29" fill="#FDE047" stroke="#D97706" stroke-width="4"/>
-        <circle cx="50" cy="56" r="3.8" fill="#78350F"/><circle cx="70" cy="56" r="3.8" fill="#78350F"/>
-        <path d="M48 67 Q60 77 72 67" fill="none" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>`, '#FEFCE8')
+        <path d="M43 58 Q45 46 56 43" fill="none" stroke="#FEF9C3" stroke-width="5" stroke-linecap="round"/>`, '#FEFCE8')
     },
     {
       id: 'moon', word: 'Moon', category: 'space', level: 1,
@@ -431,14 +430,12 @@
     {
       id: 'star', word: 'Star', category: 'space', level: 1,
       svg: S(`<polygon points="60,12 73,44 107,46 81,69 89,102 60,84 31,102 39,69 13,46 47,44" fill="#FACC15" stroke="#B45309" stroke-width="4" stroke-linejoin="round"/>
-        <circle cx="51" cy="56" r="3.8" fill="#78350F"/><circle cx="69" cy="56" r="3.8" fill="#78350F"/>
-        <path d="M51 67 Q60 74 69 67" fill="none" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>`, '#FEFCE8')
+        <path d="M60 26 L52 51 L30 53" fill="none" stroke="#FEF08A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`, '#FEFCE8')
     },
     {
       id: 'cloud', word: 'Cloud', category: 'nature', level: 1,
       svg: S(`<path d="M28 84 Q12 84 12 68 Q12 52 28 52 Q32 30 56 30 Q78 30 84 48 Q108 48 108 66 Q108 84 90 84 Z" fill="#FFFFFF" stroke="#0284C7" stroke-width="4" stroke-linejoin="round"/>
-        <circle cx="46" cy="62" r="4" fill="#0F172A"/><circle cx="72" cy="62" r="4" fill="#0F172A"/>
-        <path d="M51 71 Q59 77 67 71" fill="none" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>`, '#E0F2FE')
+        <path d="M28 74 H88 M42 52 Q44 42 56 41" fill="none" stroke="#BAE6FD" stroke-width="5" stroke-linecap="round"/>`, '#E0F2FE')
     },
     {
       id: 'rainbow', word: 'Rainbow', category: 'nature', level: 1,
@@ -552,11 +549,6 @@
         <polygon points="55,75 65,75 60,68" fill="#DC2626"/>
         <ellipse cx="60" cy="42" rx="28" ry="32" fill="#EF4444" stroke="#7F1D1D" stroke-width="3.5"/>
         <ellipse cx="48" cy="30" rx="6" ry="12" transform="rotate(24 48 30)" fill="#FCA5A5" opacity="0.8"/>`, '#FEF2F2')
-    },
-    {
-      id: 'heart', word: 'Heart', category: 'shapes', level: 1,
-      svg: S(`<path d="M60 100 C20 74 12 46 28 28 C42 14 56 24 60 36 C64 24 78 14 92 28 C108 46 100 74 60 100 Z" fill="#F43F5E" stroke="#881337" stroke-width="4" stroke-linejoin="round"/>
-        <ellipse cx="40" cy="40" rx="6" ry="10" transform="rotate(32 40 40)" fill="#FDA4AF" opacity="0.7"/>`, '#FFF1F2')
     },
     {
       id: 'umbrella', word: 'Umbrella', category: 'home', level: 1,
@@ -739,7 +731,7 @@
         <rect x="52" y="36" width="16" height="66" fill="#F43F5E" stroke="#881337" stroke-width="2.5"/>`, '#E0F2FE')
     },
     {
-      id: 'smiley', word: 'Smiling Face', category: 'shapes', level: 1,
+      id: 'smiley', word: 'Smiling', category: 'actions', level: 1,
       svg: S(`<circle cx="60" cy="60" r="42" fill="#FDE047" stroke="#B45309" stroke-width="4"/>
         <circle cx="44" cy="50" r="5.5" fill="#78350F"/><circle cx="76" cy="50" r="5.5" fill="#78350F"/>
         <path d="M36 68 Q60 92 84 68" fill="none" stroke="#78350F" stroke-width="5" stroke-linecap="round"/>

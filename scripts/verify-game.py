@@ -53,8 +53,14 @@ class Game:
         return self.page.inner_text(selector).strip()
 
     def shown(self, selector):
-        # Let the screen change reach the display.
-        self.page.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 20))))")
+        # Let the screen change reach the display and finish, however slow the computer is.
+        self.page.evaluate("""async () => {
+            const frame = () => new Promise((done) => requestAnimationFrame(done));
+            await frame(); await frame();
+            const moving = document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}));
+            await Promise.race([Promise.all(moving), new Promise((done) => setTimeout(done, 1500))]);
+            await frame();
+        }""")
         return self.page.is_visible(selector)
 
     def back(self):
@@ -246,9 +252,36 @@ def check_mistakes(browser):
         g.tap("#btn-skip")
         g.tap("#ask-yes")
     g.tap("#btn-gallery")
-    assert g.shown(".no-pictures")
+    g.page.wait_for_selector(".no-pictures")
     g.close("mistakes")
     print("OK keep drawing, choosing again, skipped turns, leaving and Android Back on every screen")
+
+
+def check_rounds(browser):
+    """The longest game: ten rounds, every turn counted, every picture kept."""
+    g = Game(browser)
+    g.tap("#home-setup")
+    assert g.page.locator("#setup-rounds button").all_text_contents() == ["1", "2", "3", "4", "5", "10"]
+    g.tap("#setup-count [data-value='2']")
+    g.tap("#setup-rounds [data-value='10']")
+    g.tap("#btn-start-game")
+    for turn in range(20):
+        g.on("pass")
+        assert g.text(".progress em") == f"{turn // 2 + 1}/10"
+        g.to_board()
+        g.line(100, 100, 300, 120 + turn * 9)
+        g.tap("#btn-got-it")
+        g.tap(".guess-card")
+        g.on("cheer")
+        g.tap("#btn-next")
+    g.on("podium")
+    g.tap("#btn-gallery")
+    g.on("gallery")
+    assert g.page.locator(".hang").count() == 20
+    g.page.locator(".hang").last.scroll_into_view_if_needed()
+    g.page.wait_for_function("(() => { const i = [...document.querySelectorAll('.hang img')].at(-1); return i.complete && i.naturalWidth > 0; })()")
+    g.close("rounds")
+    print("OK a ten round game counts every turn and keeps every picture")
 
 
 def check_double_taps(browser):
@@ -418,11 +451,13 @@ def check_clues(browser):
     for pack in g.page.evaluate("WORD_CATEGORIES.map((c) => c.id)"):
         for level in range(4):
             g.page.evaluate(f"""([pack, level]) => {{ const c = JSON.parse(localStorage.getItem('{CONFIG}'));
-                Object.assign(c, {{ pack, level, playerCount: 2, mode: 'solo' }}); localStorage.setItem('{CONFIG}', JSON.stringify(c)); }}""", [pack, level])
+                const off = WORDS.filter((w) => pack !== 'all' && w.category !== pack).map((w) => w.id);
+                Object.assign(c, {{ off, level, playerCount: 2, mode: 'solo' }}); localStorage.setItem('{CONFIG}', JSON.stringify(c)); }}""", [pack, level])
             g.page.reload()
             g.page.wait_for_selector("body.loaded")
             g.tap("#home-setup")
-            assert g.page.get_attribute("#setup-pack [aria-pressed=true]", "data-value") == pack, (pack, level, g.saved())
+            on = g.page.locator("#setup-pack [aria-pressed=true]").evaluate_all("(all) => all.map((b) => b.dataset.value)")
+            assert on == [pack] or (pack == "all" and len(on) == 12), (pack, level, on)
             g.tap("#btn-start-game")
             g.tap("#btn-pass-ready")
             g.on("pick")
@@ -431,6 +466,89 @@ def check_clues(browser):
             assert len(set(names)) == 2 and all(pack in ("all", c) for c, _ in info), (pack, level, names)
     g.close("clues")
     print(f"OK {len(seen)} easy clues dealt without a repeat across a restart, and every pack at every level")
+
+
+def check_pictures(browser):
+    """Packs and single pictures switch on and off, are remembered, and are never dealt while off."""
+    g = Game(browser)
+
+    def pack(name, where="setup-pack"):
+        return g.page.get_attribute(f"#{where} [data-value={name}]", "aria-pressed")
+
+    def dealt(times):
+        names = set()
+        for _ in range(times):
+            names |= set(g.page.locator(".word-card b").all_text_contents())
+            g.tap("#btn-new-cards")
+        return names
+
+    g.tap("#home-setup")
+    assert pack("all") == pack("dinos") == "true" and g.text("#btn-pictures b") == "300 on"
+    g.tap("#setup-pack [data-value=dinos]")
+    assert pack("dinos") == "false" and pack("all") == "mixed" and pack("food") == "true"
+    g.tap("#setup-pack [data-value=dinos]")
+    assert pack("dinos") == pack("all") == "true"
+    # Everything off warns, and the game still has pictures.
+    g.tap("#setup-pack [data-value=all]")
+    assert pack("all") == pack("food") == "false" and "at least 4" in g.text("#setup-hint")
+    g.tap("#btn-start-game")
+    g.tap("#btn-pass-ready")
+    assert g.page.locator(".word-card").count() == 2
+    g.tap("#screen-pick [data-exit]")
+    g.tap("#ask-yes")
+    # Five pictures out of two packs, chosen one by one.
+    g.tap("#home-setup")
+    g.tap("#btn-pictures")
+    g.on("pictures")
+    picked = {"space": ["rocket", "earth", "rover"], "food": ["soup", "sushi"]}
+    for name, ids in picked.items():
+        g.tap(f"#picture-tabs [data-value={name}]")
+        for i in ids:
+            g.tap(f"#picture-grid [data-id={i}]")
+        assert pack(name, "picture-tabs") == "mixed"
+    assert g.text("#pictures-count") == "5 of 300 pictures on"
+    # Tapping a picture far down the list keeps its place.
+    g.tap("#picture-tabs [data-value=home]")
+    g.page.locator("#picture-grid button").last.tap()
+    place = g.page.evaluate("document.querySelector('#picture-grid').scrollTop")
+    g.page.locator("#picture-grid button").last.tap()
+    assert place > 0 and g.page.evaluate("document.querySelector('#picture-grid').scrollTop") == place
+    assert g.back() and g.shown("#screen-setup.active") and g.text("#btn-pictures b") == "5 on"
+    g.page.reload()
+    g.page.wait_for_selector("body.loaded")
+    want = set(g.page.evaluate("(ids) => WORDS.filter((w) => ids.includes(w.id)).map((w) => w.word)", sum(picked.values(), [])))
+    g.tap("#home-setup")
+    assert pack("space") == pack("food") == "mixed" and pack("home") == "false"
+    g.tap("#btn-start-game")
+    g.tap("#btn-pass-ready")
+    assert dealt(12) == want
+    g.tap("#screen-pick [data-exit]")
+    g.tap("#ask-yes")
+    # Quick games and tracing follow the same choice.
+    g.start_quick(2)
+    g.tap("#btn-pass-ready")
+    assert dealt(12) == want
+    g.tap("#screen-pick [data-exit]")
+    g.tap("#ask-yes")
+    g.tap("#home-free")
+    g.tap("#btn-guide")
+    for _ in range(8):
+        assert g.page.get_attribute("#trace-guide", "data-word") in want
+        g.tap("#btn-new-guide")
+    assert g.back()
+    # One button for the whole pack.
+    g.tap("#home-setup")
+    g.tap("#btn-pictures")
+    g.tap("#picture-tabs [data-value=space]")
+    assert g.text("#btn-pack-all") == "Turn on all Space"
+    g.tap("#btn-pack-all")
+    assert pack("space", "picture-tabs") == "true" and g.text("#btn-pack-all") == "Turn off all Space"
+    g.tap("#btn-pack-all")
+    assert pack("space", "picture-tabs") == "false" and "at least 4" in g.text("#pictures-count")
+    g.tap("#btn-pictures-back")
+    g.on("setup")
+    g.close("pictures")
+    print("OK packs and single pictures switch on and off, are remembered, and are never dealt while off")
 
 
 def check_upgrade(browser):
@@ -444,9 +562,13 @@ def check_upgrade(browser):
     g.tap("#home-setup")
     assert [i.input_value() for i in g.page.locator(".player-card input").all()] == ["Maya", "Åsa <b>", "Bunny", "Foxy", "Teddy"]
 
+    def packs_on(game):
+        return game.page.locator("#setup-pack [aria-pressed=true]").evaluate_all("(all) => all.map((b) => b.dataset.value)")
+
     def chosen(group):
         return g.page.get_attribute(f"#{group} [aria-pressed=true]", "data-value")
-    assert [chosen(x) for x in ("setup-count", "setup-mode", "setup-timer", "setup-rounds", "setup-pack", "setup-stars")] == ["5", "teams2", "120", "3", "home", "true"]
+    assert [chosen(x) for x in ("setup-count", "setup-mode", "setup-timer", "setup-rounds", "setup-stars")] == ["5", "teams2", "120", "3", "true"]
+    assert packs_on(g) == ["home"]
     g.page.locator(".player-card input").nth(1).fill("Leo")
     g.tap("#screen-setup [data-go-home]")
     g.tap("#home-play")
@@ -457,10 +579,11 @@ def check_upgrade(browser):
     after = g.saved()["players"][0]
     assert after["avatarId"] != before["avatarId"] and after["name"] == "Maya" and g.saved()["players"][1]["name"] == "Leo"
     g.close("upgrade")
-    for pack, level in (("easy", "1"), ("magic", "0")):
+    for pack, level in (("easy", "1"), ("magic", "0"), ("shapes", "0")):
         g = Game(browser, saved={CONFIG: json.dumps({**old, "pack": pack})})
         g.tap("#home-setup")
-        assert chosen("setup-level") == level and chosen("setup-pack") == {"easy": "all", "magic": "fantasy"}[pack]
+        assert chosen("setup-level") == level
+        assert packs_on(g) == ["fantasy"] if pack == "magic" else len(packs_on(g)) == 12, (pack, packs_on(g))
         g.close("upgrade")
     for broken in ("", "null", "{}", "[1]", '{"players": 3}', "not json"):
         g = Game(browser, saved={CONFIG: broken})
@@ -661,7 +784,7 @@ OVERFLOW = """() => {
   const bad = [], W = innerWidth, H = innerHeight, small = [];
   for (const el of top.querySelectorAll('button, h2, h1, input, .star-count')) {
     const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-    if (!r.width || s.visibility === 'hidden' || el.closest('#crayons, #gallery, .setup-body, .card')) continue;
+    if (!r.width || s.visibility === 'hidden' || el.closest('#crayons, #gallery, #picture-grid, .setup-body, .card')) continue;
     const name = el.id || el.className || el.tagName;
     if (r.left < -3 || r.top < -3 || r.right > W + 3 || r.bottom > H + 3) bad.push([name, r.left | 0, r.top | 0, r.right | 0, r.bottom | 0]);
     if (el.tagName === 'BUTTON' && (r.width < 40 || r.height < 34)) small.push([name, r.width | 0, r.height | 0]);
@@ -675,7 +798,7 @@ OVERFLOW = """() => {
 
 def check_layouts(browser):
     sizes = [(1205, 753), (1280, 800), (1920, 1200), (1366, 768), (1024, 768), (960, 540), (740, 360), (753, 1205), (600, 753), (420, 780)]
-    names = {CONFIG: json.dumps({"playerCount": 6, "quickCount": 6, "mode": "solo", "timerSeconds": 60, "rounds": 3, "pack": "all", "players": [
+    names = {CONFIG: json.dumps({"playerCount": 6, "quickCount": 6, "mode": "solo", "timerSeconds": 60, "rounds": 10, "pack": "all", "players": [
         {"id": i, "name": n, "avatarId": a, "colorId": c, "team": i % 3} for i, (n, a, c) in enumerate([
             ("Wilhelmina-Jo", "unicorn", "berry"), ("Christopher W", "lion", "sunny"), ("Maximilian MM", "penguin", "sky"), ("Al", "frog", "mint"), ("Åsa-Märta Öst", "panda", "teal"), ("Bartholomew W", "owl", "grape")])]})}
     for w, h in sizes:
@@ -732,6 +855,9 @@ def check_layouts(browser):
         g.tap("#ask-yes")
         g.tap("#home-setup")
         look("setup")
+        g.tap("#btn-pictures")
+        look("pictures")
+        g.tap("#btn-pictures-back")
         g.tap("#setup-mode [data-value='teams3']")
         look("setup_teams")
         g.page.locator(".player-card input").last.focus()
@@ -821,8 +947,8 @@ def check_random_play(browser, seconds=40):
 
 
 def main():
-    checks = [check_library, check_quick_games, check_mistakes, check_double_taps, check_stars_off, check_teams, check_timer,
-              check_clues, check_upgrade, check_board, check_secret, check_animation, check_layouts, check_random_play]
+    checks = [check_library, check_quick_games, check_mistakes, check_rounds, check_double_taps, check_stars_off, check_teams, check_timer,
+              check_clues, check_pictures, check_upgrade, check_board, check_secret, check_animation, check_layouts, check_random_play]
     only = os.environ.get("ONLY", "").split(",")
     executable = os.environ.get("CHROMIUM_PATH")
     with sync_playwright() as p:
